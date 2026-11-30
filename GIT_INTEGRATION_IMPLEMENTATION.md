@@ -123,9 +123,8 @@ milestone should have its own commit so it can be reverted independently.
    authentication diagnostics, explicit connection tests (never store credentials).
 7. Finish inspection UX: side-by-side and word-level diffs, arbitrary commit-pair
    comparisons, current-file context action, file history following renames, optional
-   decorations/gutters, and scalable/virtualized lists. History currently uses live
-   `--skip` pagination, so external ref movement between pages can shift results;
-   pin a history query's ref tips or invalidate its pagination cursor.
+   decorations/gutters, and scalable/virtualized lists. History pagination now
+   rejects stale pages after ref/HEAD or shallow/graft ancestry changes.
 8. Release checks: accessibility, translations (runner errors currently English),
    large repositories, multi-window interaction, minimum supported Git, packaged
    Git discovery, Windows/macOS signing/credentials/cancellation. UI automation and
@@ -180,3 +179,24 @@ and remove them afterward. No user repositories/remotes are used as test fixture
   with the same optional shescape dependency warning noted above.
 - The next critical functional milestone is still the cross-window document and
   autosave safety barrier. Checkout/pull/sync remain unexposed until it is tested.
+
+## History-pagination milestone (2026-11-29)
+
+- Previous checkpoint: `377541b7d` — provider authorization/lifecycle safety.
+- History pages now carry a revision token scoped to repository, file filter,
+  ref names/tips, HEAD and shallow/graft ancestry metadata. Subsequent pages must
+  supply the token. Ref/ancestry changes require Refresh instead of silently
+  skipping or duplicating commits. Each log request uses resolved OIDs via stdin,
+  not live ref names, and verifies the fingerprint again after traversal.
+- File history stays scoped to current HEAD; repository history includes all
+  branches/tags. History no longer scans working-tree status/the index to load
+  commits. Shallow/graft metadata has bounded streaming reads and is watched for
+  refresh notifications. Renderer disables further paging on a stale page and
+  discards responses arriving after unmount.
+- Added six disposable-repository tests: external commits and label changes,
+  concurrent ref mutation during traversal, shallow ancestry changes, cursor
+  binding/validation, working-tree changes without commits, and all-ref versus
+  current-file scope (including annotated/non-commit tags).
+- Validation: full suite **482 passed**, type checking and focused source lint
+  passed; main/history renderer webpack smoke build passed. Checkout/remote
+  workflows and real GUI/platform validation still remain.

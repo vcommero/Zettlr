@@ -172,7 +172,7 @@ export default class GitProvider extends ProviderContract {
     if (this.watchers.has(repo.id)) {
       return
     }
-    const paths = [...new Set([ repo.gitDir, repo.commonDir ])].flatMap(dir => [ 'HEAD', 'index', 'config', 'config.worktree', 'packed-refs', 'refs', 'MERGE_HEAD', 'rebase-merge', 'rebase-apply' ].map(file => path.join(dir, file)))
+    const paths = [...new Set([ repo.gitDir, repo.commonDir ])].flatMap(dir => [ 'HEAD', 'index', 'config', 'config.worktree', 'packed-refs', 'refs', 'shallow', 'info/grafts', 'MERGE_HEAD', 'rebase-merge', 'rebase-apply' ].map(file => path.join(dir, file)))
     const watcher = this.runtime.watch(paths, { ignoreInitial: true, followSymlinks: false })
     watcher.on('all', () => {
       if (this.watchers.get(repo.id) === watcher) {
@@ -334,7 +334,7 @@ export default class GitProvider extends ProviderContract {
         const open = await this.container.documents.getOpenFilesForWorkspace(repo.root)
         return { repository: repo, status, remotes, unsavedFiles: [...new Set(open.filter(file => isInsideRepository(repo.root, file) && this.container.documents.isModified(file)))] } satisfies GitSnapshot
       }
-      case 'history': return await service.history(repo.id, request.skip, request.path)
+      case 'history': return await service.history(repo.id, request.skip, request.path, request.revisionToken)
       case 'diff': return await service.diff(repo.id, request.path, request.target)
       case 'commit-diff': return await service.commitDiff(repo.id, request.oid)
       case 'open-history': this.openHistory(repo.id); return

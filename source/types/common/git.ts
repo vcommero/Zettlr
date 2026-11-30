@@ -44,6 +44,8 @@ export interface GitCommit {
 export interface GitHistory {
   commits: GitCommit[]
   hasMore: boolean
+  /** Ref/HEAD/ancestry fingerprint scoped to this repository and optional file filter. */
+  revisionToken: string
 }
 
 export interface GitRemote {
@@ -68,7 +70,7 @@ export type GitRequest =
   | Commands<'stage'|'unstage', { repositoryId: string, paths: string[] }>
   | { command: 'commit', repositoryId: string, message: string, indexToken: string }
   | { command: 'diff', repositoryId: string, path: string, target: GitDiffTarget }
-  | { command: 'history', repositoryId: string, skip: number, path?: string }
+  | { command: 'history', repositoryId: string, skip: number, path?: string, revisionToken?: string }
   | { command: 'commit-diff', repositoryId: string, oid: string }
 
 export type GitResult<T> = { ok: true, value: T }|{ ok: false, error: string }

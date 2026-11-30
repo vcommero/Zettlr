@@ -20,7 +20,7 @@
         {{ trans('Repository changed. Refresh to see the latest saved state.') }}
       </p>
       <form class="git-buttons" v-on:submit.prevent="refreshAll">
-        <label>{{ trans('File history (repository-relative path; blank for all branches)') }} <input v-model="filePath"></label>
+        <label>{{ trans('File history (repository-relative path on current branch; blank for all branches)') }} <input v-model="filePath"></label>
         <button v-bind:disabled="loading || git.busy || git.selectedId === ''">
           {{ trans('Refresh') }}
         </button>
@@ -98,6 +98,7 @@ const diffLabel = ref('')
 const stale = ref(false)
 const hasMore = ref(false)
 const loading = ref(false)
+const revisionToken = ref<string>()
 const graph = computed(() => layoutGitGraph(commits.value))
 const graphWidth = computed(() => Math.max(20, ...graph.value.map(row => row.width)))
 let sequence = 0
@@ -126,18 +127,25 @@ async function loadHistory (append: boolean): Promise<void> {
   loading.value = true
   git.error = ''
   if (!append) {
+    hasMore.value = false
+    revisionToken.value = undefined
     commits.value = []; diff.value = ''; diffLabel.value = ''; selected.value = undefined; activePath.value = filePath.value; diffSequence++
   }
   try {
-    const page = await gitRequest<GitHistory>({ command: 'history', repositoryId: id, skip: commits.value.length, path: activePath.value === '' ? undefined : activePath.value })
+    const page = await gitRequest<GitHistory>({ command: 'history', repositoryId: id, skip: commits.value.length, path: activePath.value === '' ? undefined : activePath.value, revisionToken: append ? revisionToken.value : undefined })
     if (seq !== sequence || id !== git.selectedId) {
       return
     }
     commits.value = [ ...commits.value, ...page.commits ]
     hasMore.value = page.hasMore
+    revisionToken.value = page.revisionToken
   } catch (err) {
     if (seq === sequence) {
       git.error = err instanceof Error ? err.message : String(err)
+      if (append) {
+        stale.value = true
+        hasMore.value = false
+      }
     }
   } finally {
     if (seq === sequence) {
@@ -188,6 +196,8 @@ onMounted(async () => {
   await loadHistory(false)
 })
 onBeforeUnmount(() => {
+  sequence++
+  diffSequence++
   stopListening?.()
   stopChanges?.()
   window.removeEventListener('focus', refreshAll)

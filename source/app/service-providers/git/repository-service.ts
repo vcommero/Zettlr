@@ -182,32 +182,89 @@ export class RepositoryService {
     })
   }
 
-  async history (id: string, skip: number, filePath?: string): Promise<GitHistory> {
+  private async historyRevisions (repo: GitRepository, signal: AbortSignal, filePath?: string): Promise<{ token: string, tips: string[] }> {
+    const head = await this.runner.run([ 'rev-parse', '--verify', '--quiet', 'HEAD' ], { cwd: repo.root, signal, allowedExitCodes: [ 0, 1 ] })
+    const refs = await this.runner.run([ 'for-each-ref', '--sort=refname', '--format=%(objectname) %(refname)' ], { cwd: repo.root, signal })
+    const tips = new Set<string>()
+    const records = filePath === undefined
+      ? [ head.stdout.toString('utf8'), ...refs.stdout.toString('utf8').split('\n') ]
+      : [head.stdout.toString('utf8')]
+    for (const record of records) {
+      const oid = record.split(' ')[0].trim()
+      if (oid === '') {
+        continue
+      }
+      if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(oid)) {
+        throw new GitError('Invalid history revision.')
+      }
+      tips.add(oid)
+    }
+    const hash = createHash('sha256').update(JSON.stringify([ repo.id, filePath ?? null ])).update(head.stdout).update(refs.stdout)
+    // Fetch --deepen can change ancestry without moving HEAD or any ref.
+    // Grafts (legacy repositories) can also change the traversed graph.
+    for (const metadata of [ 'shallow', 'info/grafts' ]) {
+      hash.update(`\0${metadata}\0`)
+      let handle
+      try {
+        handle = await fs.open(path.join(repo.commonDir, metadata), 'r')
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+          continue
+        }
+        throw err
+      }
+      try {
+        let bytes = 0
+        for await (const raw of handle.createReadStream({ autoClose: false, signal })) {
+          const chunk: unknown = raw
+          if (!Buffer.isBuffer(chunk)) {
+            throw new GitError('Invalid Git ancestry metadata.')
+          }
+          bytes += chunk.length
+          if (bytes > 8 * 1024 * 1024) {
+            throw new GitError('Git ancestry metadata is too large to inspect.')
+          }
+          hash.update(chunk)
+        }
+      } finally {
+        await handle.close()
+      }
+    }
+    const token = hash.digest('hex')
+    return { token, tips: [...tips] }
+  }
+
+  async history (id: string, skip: number, filePath?: string, revisionToken?: string): Promise<GitHistory> {
     if (!Number.isSafeInteger(skip) || skip < 0 || skip > 1000000) {
       throw new GitError('Invalid history offset.')
     }
     if (filePath !== undefined) {
       validateRepositoryPath(filePath)
     }
+    if ((skip > 0 || revisionToken !== undefined) && (typeof revisionToken !== 'string' || !/^[0-9a-f]{64}$/.test(revisionToken))) {
+      throw new GitError('Invalid history revision token. Refresh history before loading more.')
+    }
     return await this.withRepository(id, async (repo, signal) => {
-      const status = await this.statusFor(repo, signal)
-      const refs = await this.runner.run([ 'for-each-ref', '--count=1', '--format=%(objectname)' ], { cwd: repo.root, signal })
-      if (status.head === null && refs.stdout.length === 0) {
-        return { commits: [], hasMore: false }
+      const revisions = await this.historyRevisions(repo, signal, filePath)
+      if (revisionToken !== undefined && revisionToken !== revisions.token) {
+        throw new GitError('Git history changed. Refresh history before loading more.')
       }
-      const args = [ 'log', '--topo-order', '--date=iso-strict', '--no-show-signature', '-z', '--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D', '--max-count=51', `--skip=${skip}` ]
-      if (filePath === undefined) {
-        args.push('--all')
+      if (revisions.tips.length === 0) {
+        return { commits: [], hasMore: false, revisionToken: revisions.token }
       }
-      if (status.head !== null) {
-        args.push('HEAD')
-      }
+      // Feed resolved OIDs over stdin (not moving ref names or --all), avoiding
+      // command-line limits in repositories with many refs. The token also binds
+      // ref labels, so external changes invalidate rather than silently shift pages.
+      const args = [ 'log', '--stdin', '--topo-order', '--date=iso-strict', '--no-show-signature', '-z', '--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D', '--max-count=51', `--skip=${skip}` ]
       if (filePath !== undefined) {
         args.push('--', filePath)
       }
-      const result = await this.runner.run(args, { cwd: repo.root, signal })
+      const result = await this.runner.run(args, { cwd: repo.root, signal, input: `${revisions.tips.join('\n')}\n` })
+      if ((await this.historyRevisions(repo, signal, filePath)).token !== revisions.token) {
+        throw new GitError('Git history changed. Refresh history before loading more.')
+      }
       const commits = parseHistory(result.stdout)
-      return { commits: commits.slice(0, 50), hasMore: commits.length > 50 }
+      return { commits: commits.slice(0, 50), hasMore: commits.length > 50, revisionToken: revisions.token }
     })
   }
 

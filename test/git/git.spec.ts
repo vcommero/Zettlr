@@ -58,7 +58,10 @@ describe('Git integration', function () {
     assert.equal(status.branch, 'main')
     assert.equal(status.head, null)
     assert.deepEqual(status.files, [])
-    assert.deepEqual(await service.history(repo.id, 0), { commits: [], hasMore: false })
+    const history = await service.history(repo.id, 0)
+    assert.deepEqual(history.commits, [])
+    assert.equal(history.hasMore, false)
+    assert.match(history.revisionToken, /^[0-9a-f]{64}$/)
   })
 
   it('requires registration and forgets disabled repositories', async () => {
@@ -165,18 +168,93 @@ describe('Git integration', function () {
     assert.deepEqual(history.commits[0].parents, [])
     assert.match(await service.commitDiff(repo.id, history.commits[0].oid), /\+content/)
     assert.equal((await service.history(repo.id, 0, 'note.md')).commits.length, 1)
-    assert.equal((await service.history(repo.id, 1)).commits.length, 0)
+    assert.equal((await service.history(repo.id, 1, undefined, history.revisionToken)).commits.length, 0)
   })
 
   it('paginates history without losing the next commit', async () => {
     for (let i = 0; i < 53; i++) await git('commit', '--allow-empty', '-m', `commit ${i}`)
     const first = await service.history(repo.id, 0)
-    const second = await service.history(repo.id, 50)
+    const second = await service.history(repo.id, 50, undefined, first.revisionToken)
     assert.equal(first.commits.length, 50)
     assert.equal(first.hasMore, true)
     assert.equal(second.commits.length, 3)
     assert.equal(second.hasMore, false)
     assert.equal(new Set([...first.commits, ...second.commits].map(c => c.oid)).size, 53)
+  })
+
+  it('rejects stale history pages after external commits and ref-label changes', async () => {
+    await git('commit', '--allow-empty', '-m', 'initial')
+    const first = await service.history(repo.id, 0)
+    await git('commit', '--allow-empty', '-m', 'external client commit')
+    await assert.rejects(service.history(repo.id, 1, undefined, first.revisionToken), /history changed/)
+    const refreshed = await service.history(repo.id, 0)
+    assert.equal(refreshed.commits[0].subject, 'external client commit')
+    assert.notEqual(first.revisionToken, refreshed.revisionToken)
+    await git('tag', 'new-label')
+    await assert.rejects(service.history(repo.id, 1, undefined, refreshed.revisionToken), /history changed/)
+  })
+
+  it('rejects pages if refs change during the history command', async () => {
+    await git('commit', '--allow-empty', '-m', 'initial')
+    const run = runner.run.bind(runner)
+    runner.run = async (args, options) => {
+      if (args[0] === 'log') await run(['commit', '--allow-empty', '-m', 'concurrent change'], { cwd: root })
+      return await run(args, options)
+    }
+    await assert.rejects(service.history(repo.id, 0), /history changed/)
+  })
+
+  it('invalidates history when shallow ancestry changes without moving refs', async () => {
+    await git('commit', '--allow-empty', '-m', 'first')
+    await git('commit', '--allow-empty', '-m', 'second')
+    const full = await service.history(repo.id, 0)
+    assert.equal(full.commits.length, 2)
+    await fs.writeFile(path.join(repo.commonDir, 'shallow'), `${full.commits[0].oid}\n`)
+    await assert.rejects(service.history(repo.id, 1, undefined, full.revisionToken), /history changed/)
+    const shallow = await service.history(repo.id, 0)
+    assert.equal(shallow.commits.length, 1)
+    await fs.unlink(path.join(repo.commonDir, 'shallow'))
+    await assert.rejects(service.history(repo.id, 1, undefined, shallow.revisionToken), /history changed/)
+  })
+
+  it('binds pagination tokens to the file filter and requires a token for subsequent pages', async () => {
+    await write('note.md', 'content')
+    await service.stage(repo.id, ['note.md'])
+    await commit('initial')
+    const whole = await service.history(repo.id, 0)
+    const filtered = await service.history(repo.id, 0, 'note.md')
+    assert.notEqual(whole.revisionToken, filtered.revisionToken)
+    await assert.rejects(service.history(repo.id, 1), /revision token/)
+    await assert.rejects(service.history(repo.id, 1, 'note.md', whole.revisionToken), /history changed/)
+    assert.equal((await service.history(repo.id, 1, 'note.md', filtered.revisionToken)).commits.length, 0)
+  })
+
+  it('does not invalidate history for unsaved-to-Git working-tree edits', async () => {
+    await write('note.md', 'initial')
+    await service.stage(repo.id, ['note.md'])
+    await commit('initial')
+    const first = await service.history(repo.id, 0)
+    await write('note.md', 'uncommitted edit')
+    await service.stage(repo.id, ['note.md'])
+    const next = await service.history(repo.id, 1, undefined, first.revisionToken)
+    assert.equal(first.revisionToken, next.revisionToken)
+  })
+
+  it('includes all branches in repository history but only HEAD for file history', async () => {
+    await write('note.md', 'base')
+    await service.stage(repo.id, ['note.md'])
+    await commit('base')
+    await git('checkout', '-b', 'side')
+    await write('note.md', 'side')
+    await service.stage(repo.id, ['note.md'])
+    await commit('side')
+    await git('tag', '-a', 'annotated', '-m', 'annotated tag')
+    await git('checkout', 'main')
+    assert.equal((await service.history(repo.id, 0)).commits.length, 2)
+    assert.equal((await service.history(repo.id, 0, 'note.md')).commits.length, 1)
+    // Git permits tags pointing at trees rather than commits; they must not break browsing.
+    await git('tag', 'tree-tag', 'HEAD^{tree}')
+    assert.equal((await service.history(repo.id, 0)).commits.length, 2)
   })
 
   it('disables external diff tools and handles binary and untracked files', async () => {
@@ -295,6 +373,9 @@ describe('Git input boundaries and graph', () => {
     for (const value of ['/etc/passwd', 'C:\\file', '..\\escape', 'dir/../escape', '.git/config', 'a/\0b']) assert.throws(() => validateRepositoryPath(value))
     assert.doesNotThrow(() => validateGitRequest({ command: 'stage', repositoryId, paths: [':(glob)*.md'] }))
     assert.equal(isInsideRepository('/notes', '/notes-extra/file'), false)
+    assert.throws(() => validateGitRequest({ command: 'history', repositoryId, skip: 50 }), /revision token/)
+    assert.throws(() => validateGitRequest({ command: 'history', repositoryId, skip: 0, revisionToken: '--exec' }), /revision token/)
+    assert.doesNotThrow(() => validateGitRequest({ command: 'history', repositoryId, skip: 50, revisionToken: 'b'.repeat(64) }))
   })
 
   it('parses conflicts and rename paths with whitespace verbatim', () => {

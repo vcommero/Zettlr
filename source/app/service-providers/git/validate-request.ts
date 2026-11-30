@@ -42,6 +42,9 @@ export function validateGitRequest (value: unknown): asserts value is GitRequest
       if (req.path !== undefined) {
         validateRepositoryPath(req.path)
       }
+      if ((req.skip > 0 || req.revisionToken !== undefined) && (typeof req.revisionToken !== 'string' || !/^[0-9a-f]{64}$/.test(req.revisionToken))) {
+        throw new GitError('Invalid history revision token. Refresh history before loading more.')
+      }
       return
     case 'commit-diff':
       if (typeof req.oid !== 'string' || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(req.oid)) {

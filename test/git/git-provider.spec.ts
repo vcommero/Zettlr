@@ -68,7 +68,7 @@ class FakeService implements GitRepositoryService {
     return { branch: 'main', head: null, upstream: null, ahead: 0, behind: 0, files: [], indexToken: 'b'.repeat(64) }
   }
   async remotes (): Promise<[]> { return [] }
-  async history (): Promise<{ commits: [], hasMore: false }> { return { commits: [], hasMore: false } }
+  async history (): Promise<{ commits: [], hasMore: false, revisionToken: string }> { return { commits: [], hasMore: false, revisionToken: 'd'.repeat(64) } }
   async diff (): Promise<string> { return 'file patch' }
   async commitDiff (): Promise<string> { return 'commit patch' }
   async stage (): Promise<void> { this.stages++; await this.stageAction?.() }
