@@ -25,9 +25,10 @@ Branch: `overhauled-git-integration`, created from freshly fetched
 
 **Current position:** All five functional milestones are implemented: Foundation,
 Inspection, Local authoring, Repository operations and Remote workflows. Hardening
-has automated/component/localization/performance coverage, but remains **open** for
-full-app packaging, real multi-window/native-dialog acceptance, human translation
-review and supported-platform credential/signing validation. See
+has automated/component/localization/performance coverage and a validated Linux
+production package with real two-window/native-dialog fixtures. It remains **open**
+for broader platform/manual acceptance, human translation review and actual
+credential/signing validation. See
 `GIT_INTEGRATION_RELEASE_CHECKLIST.md` for the remaining release gate.
 Checked implementation items are not a claim of platform release approval.
 
@@ -51,8 +52,8 @@ Checked implementation items are not a claim of platform release approval.
   - [x] Actionable identity/signing errors, offline configuration diagnostics and official setup guides.
 - [x] Repository operations: init/clone, remote configuration, branch operations,
   cross-window document/autosave barrier.
-  - [x] Cross-window document/autosave safety barrier, with headless integration
-    and real CodeMirror synchronization tests (real GUI validation still pending).
+  - [x] Cross-window document/autosave safety barrier, with headless integration,
+    real CodeMirror synchronization and packaged Linux two-window checks.
   - [x] Initialize/clone with native trust/destination selection and optional folder opening.
   - [x] Remote fetch/push URL editing, local/remote branch lists, guarded branch
     creation/switching and upstream configuration. Advanced inherited/multi-URL
@@ -73,8 +74,10 @@ Checked implementation items are not a claim of platform release approval.
   - [x] Reproducible JSDOM and isolated Linux Electron/Chromium component checks.
   - [x] Bounded file pages/visible rows, stale-response fencing and scalable ignored-path lookup.
   - [x] Git template/error extraction and English/reference catalogs; PO checks.
-  - [ ] Final current-source main bundle and complete application package (build retry approval pending).
-  - [ ] Full application, real multi-window authoring and native-dialog acceptance.
+  - [x] Approved main-build retry and fresh Linux x64 production package, including the reload fix.
+  - [x] Packaged Linux real two-window editing, native Cancel/Save, branch reload and missing-Git regression.
+  - [x] Packaged Linux local-remote transfers, conflicted Sync, merge Continue and rebase Abort with real editors.
+  - [ ] Complete supported-platform application/native-dialog/manual acceptance matrix.
   - [ ] Accessibility/human-translation audits, large real repositories and supported-platform acceptance.
 
 ### Committed checkpoints
@@ -90,9 +93,11 @@ Checked implementation items are not a claim of platform release approval.
 | `688f8080f` | Guarded merge/rebase Continue and Abort | Remote workflows/Hardening support |
 | `d1c9efab1` | Guided authentication and commit diagnostics | Remote workflows; Local authoring |
 | `86e39960a` | Split/word-level comparisons, commit pairs and file history | Inspection |
-| Commit containing the hardening checkpoint below | Component regressions, catalog coverage, performance/safety checks | Partial Hardening |
+| `640ca6aa7` | Component regressions, catalog coverage, performance/safety checks | Partial Hardening |
+| `d065a8806` | Stale visual-indent measurement fix and failing-before/passing-after regression | Hardening fix |
+| Commit containing the Linux package-validation checkpoint below | Packaged Linux runtime/native-dialog regressions and validation record | Partial Hardening |
 
-Latest recorded full-suite result: **612 passed**. Type checking, focused source
+Latest recorded full-suite result: **613 passed**. Type checking, focused source
 lint, JSDOM and isolated Electron component checks passed. Full repository ESLint:
 **0 errors, 95 warnings**. These do not replace full-app/platform release acceptance.
 
@@ -192,11 +197,13 @@ milestone should have its own commit so it can be reverted independently.
 
 ### Remaining work, in suggested order
 
-1. Provider-level platform-boundary regression tests are implemented (see the
-   checkpoint below). Real Electron/native-dialog and manual UI testing remain.
+1. Provider-level platform-boundary and packaged Linux native-dialog regressions
+   are implemented (checkpoints below). Broader supported-platform/manual UI
+   acceptance remains.
 2. The document/autosave barrier is implemented and tested (checkpoint below).
-   Real Electron multi-window/native-dialog validation remains, and every future
-   working-tree-changing Git operation must be wired through it. Saved versions
+   Packaged Linux two-window/save/cancel/checkout/pull/recovery fixtures passed;
+   the full platform matrix remains. Every future working-tree-changing Git
+   operation must be wired through it. Saved versions
    are now marked only after successful I/O; saves are serialized and explicitly
    drained, and buffer identities fence old editor messages after reconciliation.
 3. Repository operations are implemented (checkpoint below): init/clone, explicit
@@ -220,11 +227,12 @@ milestone should have its own commit so it can be reverted independently.
    rejection. Optional tree decorations/editor gutters remain future enhancements,
    not prerequisites for the agreed core workflow.
 8. Remaining release checks are in `GIT_INTEGRATION_RELEASE_CHECKLIST.md`:
-   full application/package, native dialogs and real multi-window editing,
+   broader supported-platform/native-dialog and multi-window acceptance,
    accessibility/human translations, large real repositories, minimum supported
    Git, packaged discovery and Windows/macOS signing/credentials/cancellation.
-   Isolated component automation now runs in JSDOM and Linux Electron/Xvfb, but is
-   not a complete application smoke test. Native Git/dynamic error details can
+   Component automation runs in JSDOM and Electron; full packaged Linux fixtures
+   now also run under Xvfb. These do not sign off the entire platform matrix.
+   Native Git/dynamic error details can
    remain English; static application errors and Git UI keys are cataloged.
 
 ### Validation actually run
@@ -460,8 +468,9 @@ and remove them afterward. No user repositories/remotes are used as test fixture
   with two simulated windows and stale-buffer fencing. Type checking and focused
   Git source/UI lint passed. Full suite before the last two document tests:
   **591 passed**; focused document-manager suite including both new tests: **18 passed**.
-- The earlier interrupted main build was not replayed. Final current-source build
-  validation remains pending approval; real GUI/platform/package checks remain open.
+- At this checkpoint the earlier interrupted build was not replayed pending user
+  approval. That approval and subsequent Linux package validation are recorded
+  in the later package-validation checkpoint; other-platform checks remain open.
 
 
 ## Authentication and authoring-diagnostics checkpoint (2026-11-30)
@@ -542,11 +551,12 @@ and remove them afterward. No user repositories/remotes are used as test fixture
   full lint included generated `.yarn/` bundles; the cache/artifact directory is
   now explicitly ignored, and the corrected full-source lint result is above.
   Electron emitted host DBus warnings but the finalized component checks passed.
-- **Not done:** the previously interrupted main-only build has not been replayed;
+- **At that checkpoint, not done:** the interrupted main-only build had not been replayed;
   approval to rerun was requested. Final main bundle/package and full-app native
   dialogs, real multi-window editing, platform credentials/signing and accessibility
-  acceptance remain open. The old `out/` package was not reused as evidence or
-  overwritten. This is a tested hardening checkpoint, **not release sign-off**.
+  acceptance remained open. The old `out/` package was not reused as evidence or
+  overwritten. The later approved retry and fresh package results are recorded
+  below. This was a tested hardening checkpoint, **not release sign-off**.
 
 ## Packaged-runtime fix checkpoint (2026-11-30)
 
@@ -560,4 +570,63 @@ and remove them afterward. No user repositories/remotes are used as test fixture
   before the fix and passed afterward. Full suite: **613 passed**; type checking,
   focused visual-indent lint and `git diff --check` passed.
 - This fix is committed independently. A new production package and final runtime
-  checks are required after it; the earlier package is not evidence for the fix.
+  checks were required after it; their results follow below. The earlier package
+  is not evidence for the fix.
+
+## Linux package-validation checkpoint (2026-11-30)
+
+- With the user's explicit retry approval, the main-only Webpack build passed
+  (4.5 seconds), retaining the known optional shescape/lregexp warning. A fresh
+  **production Linux x64 package** then passed. After the runtime regression fix
+  in `d065a8806`, a second fresh production package was built and validated; only
+  this post-fix package is the final runtime evidence below.
+- Final artifact: `.yarn/git-package-validation-VAdx2J/Zettlr-linux-x64/Zettlr`.
+  Normal Forge production configuration/native rebuild and bundled Pandoc were
+  used, with `NODE_ENV=production`, `CI=1`, workspace-local TMPDIR, and test-only
+  `ZETTLR_DISABLE_UPDATE_CHECK=1`. This validation artifact has updates disabled;
+  it is not a normal distribution/release build. `out/` was never overwritten.
+  ASAR checks found the main bundle, Git HTML/renderer/preload, and the package
+  contained the expected 169,845,072-byte Pandoc binary.
+- The first packaging harness failed because `--input-type=module` was inherited
+  by a forked rebuild script. The corrected harness compiled successfully but
+  could not reach GitHub for Electron checksums (EAI_AGAIN). Packaging then used
+  a runtime-only `electronZipDir` override pointing to the existing Electron
+  **44.10.2** cache, verified against `node_modules/electron/checksums.json`:
+  `d2f9319dc81d6786c684a80f63d728421761f55a27a3ae3bd373250f0f40fdca`.
+  No dependencies, lockfiles or production packager settings changed.
+- Added `scripts/test-git-package.js` and its Python/XTest helper for reproducible
+  full-app fixture checks. They use fresh isolated profiles/HOME/Git config, two
+  real main windows, a test-owned repository and a private Xvfb/DBus session.
+  CDP listens on loopback only. No user repositories/remotes/credentials are used;
+  pre-seeded fixture trust does **not** test native trust/setup dialogs. Test-only
+  `--no-sandbox` means production OS-sandbox acceptance is still outstanding.
+- Final **`--transfers` passed** on the rebuilt package, fixture `.yarn/r-dSBxtX`:
+  real main/history preload and IPC; saved-file status/stage/commit/comparisons;
+  offline diagnostics; shared CodeMirror edits/save; native default Cancel;
+  branch switch/reload in both windows; removal of deleted-file tabs; frozen
+  editors during unsaved review; Cancel preserving buffers/disk; Save and Continue
+  saving text but refusing dirty checkout; first publication/upstream setup;
+  Fetch/Pull/Push/Sync against a local bare remote; both-window pull reload;
+  conflicted Sync stopping before push; merge Continue without implicit push;
+  rebase Abort Cancel/confirm; and disabling integration. Captured renderer error
+  arrays were empty, and the final fixture's application log had no Error entries.
+- Final **`--missing-git` passed**, fixture `.yarn/r-fLrF9P`: unavailable Git was
+  diagnosed, Git actions disabled, installation/Check Again controls usable, and
+  both editors still synchronized and saved without accidental staging/commits.
+  The preceding baseline native-window run also passed. An initial long-path
+  launch hit Chromium's Unix-socket limit, so fixture paths were shortened; an
+  initial disable-repository check raced active status refresh and correctly
+  refused removal. The final harness checks global disable separately instead.
+- Reproduction: run the commands in `GIT_INTEGRATION_RELEASE_CHECKLIST.md` against
+  a newly built package. Ignored evidence: `.yarn/git-current-main-build.log`,
+  `.yarn/git-fixed-package-validation.log`, `.yarn/git-package-validation.json`,
+  `.yarn/git-fixed-packaged-transfers.log`, `.yarn/git-fixed-packaged-missing-git.log`;
+  each final fixture retains `result.json`, application/profile logs and screenshots.
+- Post-fix full suite **613 passed**, type checking and focused plugin lint passed;
+  full repository ESLint **0 errors, 95 warnings**; script syntax checks and
+  `git diff --check` passed. GTK/portal/audio host warnings were emitted in Xvfb;
+  they did not invalidate the assertions. No real-network authentication/signing,
+  other-platform validation, minimum-Git smoke, human translation/accessibility
+  audit or broad large-repository/manual acceptance is claimed. **Hardening and
+  the supported-platform release gate remain open**, with the automated Linux
+  package/runtime subitems checked off rather than the whole milestone.
