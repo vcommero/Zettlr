@@ -1,0 +1,211 @@
+<template>
+  <WindowChrome
+    v-bind:title="trans('Version Control')" v-bind:titlebar="true" v-bind:menubar="false"
+    v-bind:disable-vibrancy="true"
+  >
+    <main id="git-history">
+      <p v-if="git.error !== ''" role="alert">
+        {{ git.error }}
+        <button v-on:click="git.clearError()">
+          {{ trans('Dismiss') }}
+        </button>
+      </p>
+      <label>
+        {{ trans('Repository') }}
+        <select v-bind:value="git.selectedId" v-bind:disabled="loading || git.busy" v-on:change="selectRepository">
+          <option v-for="repo in git.repositories" v-bind:key="repo.id" v-bind:value="repo.id">{{ repo.root }}</option>
+        </select>
+      </label>
+      <p v-if="stale" role="status">
+        {{ trans('Repository changed. Refresh to see the latest saved state.') }}
+      </p>
+      <form class="git-buttons" v-on:submit.prevent="refreshAll">
+        <label>{{ trans('File history (repository-relative path; blank for all branches)') }} <input v-model="filePath"></label>
+        <button v-bind:disabled="loading || git.busy || git.selectedId === ''">
+          {{ trans('Refresh') }}
+        </button>
+      </form>
+      <div class="git-history-panes">
+        <section v-bind:aria-label="trans('Commit history')" v-bind:aria-busy="loading">
+          <details v-if="git.snapshot !== undefined">
+            <summary>{{ trans('Saved file changes') }} · {{ git.snapshot.status.files.length }}</summary>
+            <div v-for="file in git.snapshot.status.files" v-bind:key="file.path" class="git-saved-file">
+              <span>{{ file.path }}</span>
+              <button v-if="file.index !== '.' && file.index !== '?'" v-on:click="showFile(file.path, 'index')">
+                {{ trans('Index versus HEAD') }}
+              </button>
+              <button v-if="file.worktree !== '.'" v-on:click="showFile(file.path, 'worktree')">
+                {{ trans('Working tree versus index') }}
+              </button>
+            </div>
+          </details>
+          <p v-if="loading" role="status">
+            {{ trans('Loading…') }}
+          </p>
+          <p v-if="!loading && commits.length === 0">
+            {{ trans('No commits to display.') }}
+          </p>
+          <ol>
+            <li v-for="(commit, i) in commits" v-bind:key="commit.oid">
+              <svg v-bind:width="graphWidth" height="54" aria-hidden="true">
+                <path
+                  v-for="(d, j) in graph[i].paths" v-bind:key="j" v-bind:d="d"
+                  fill="none" stroke="currentColor"
+                ></path>
+                <circle
+                  v-bind:cx="10 + graph[i].lane * 16" cy="27" r="4"
+                  fill="currentColor"
+                ></circle>
+              </svg>
+              <button v-on:click="showCommit(commit)">
+                <span>{{ commit.subject }}</span>
+                <small>{{ commit.oid.slice(0, 8) }} · {{ commit.author }} · {{ commit.date }} {{ commit.refs }}</small>
+              </button>
+            </li>
+          </ol>
+          <button v-if="hasMore" v-bind:disabled="loading" v-on:click="loadHistory(true)">
+            {{ trans('Load More') }}
+          </button>
+        </section>
+        <section v-bind:aria-label="trans('Commit diff')">
+          <h2>{{ (selected?.subject ?? diffLabel) || trans('Select a commit or changed file') }}</h2>
+          <p v-if="selected !== undefined">
+            {{ trans('Parents: %s', selected.parents.join(', ') || '—') }}
+          </p>
+          <p>{{ trans('Read-only source diff. Merge commits are compared with their first parent. Large diffs must be inspected in an external client.') }}</p>
+          <pre tabindex="0">{{ diff }}</pre>
+        </section>
+      </div>
+    </main>
+  </WindowChrome>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import WindowChrome from '@common/vue/window/WindowChrome.vue'
+import { trans } from '@common/i18n-renderer'
+import { layoutGitGraph } from '@common/util/git-graph'
+import { gitRequest, useGitStore } from 'source/pinia/git'
+import type { GitCommit, GitHistory, GitDiffTarget } from '@dts/common/git'
+
+const git = useGitStore()
+const commits = ref<GitCommit[]>([])
+const selected = ref<GitCommit>()
+const filePath = ref('')
+const activePath = ref('')
+const diff = ref('')
+const diffLabel = ref('')
+const stale = ref(false)
+const hasMore = ref(false)
+const loading = ref(false)
+const graph = computed(() => layoutGitGraph(commits.value))
+const graphWidth = computed(() => Math.max(20, ...graph.value.map(row => row.width)))
+let sequence = 0
+let stopListening: (() => void)|undefined
+let stopChanges: (() => void)|undefined
+let diffSequence = 0
+
+async function selectRepository (event: Event): Promise<void> {
+  await git.select((event.target as HTMLSelectElement).value)
+  await loadHistory(false)
+}
+async function refreshAll (): Promise<void> {
+  if (loading.value || git.busy) {
+    return
+  }
+  await git.refresh()
+  await loadHistory(false)
+  stale.value = false
+}
+async function loadHistory (append: boolean): Promise<void> {
+  const seq = ++sequence
+  const id = git.selectedId
+  if (id === '') {
+    commits.value = []; return
+  }
+  loading.value = true
+  git.error = ''
+  if (!append) {
+    commits.value = []; diff.value = ''; diffLabel.value = ''; selected.value = undefined; activePath.value = filePath.value; diffSequence++
+  }
+  try {
+    const page = await gitRequest<GitHistory>({ command: 'history', repositoryId: id, skip: commits.value.length, path: activePath.value === '' ? undefined : activePath.value })
+    if (seq !== sequence || id !== git.selectedId) {
+      return
+    }
+    commits.value = [ ...commits.value, ...page.commits ]
+    hasMore.value = page.hasMore
+  } catch (err) {
+    if (seq === sequence) {
+      git.error = err instanceof Error ? err.message : String(err)
+    }
+  } finally {
+    if (seq === sequence) {
+      loading.value = false
+    }
+  }
+}
+async function showCommit (commit: GitCommit): Promise<void> {
+  const seq = ++diffSequence
+  selected.value = commit
+  diff.value = ''
+  try {
+    const value = await gitRequest<string>({ command: 'commit-diff', repositoryId: git.selectedId, oid: commit.oid })
+    if (seq === diffSequence) {
+      diff.value = value
+    }
+  } catch (err) {
+    git.error = err instanceof Error ? err.message : String(err)
+  }
+}
+async function showFile (path: string, target: GitDiffTarget): Promise<void> {
+  const seq = ++diffSequence
+  selected.value = undefined
+  diff.value = ''
+  diffLabel.value = `${path}: ${target === 'index' ? trans('Index versus HEAD') : trans('Working tree versus index')}`
+  try {
+    const value = await gitRequest<string>({ command: 'diff', repositoryId: git.selectedId, path, target })
+    if (seq === diffSequence) {
+      diff.value = value || trans('No text differences.')
+    }
+  } catch (err) {
+    git.error = err instanceof Error ? err.message : String(err)
+  }
+}
+onMounted(async () => {
+  const id = window.location.hash.slice(1)
+  if (/^[0-9a-f]{64}$/.test(id)) {
+    git.selectedId = id
+  }
+  stopListening = window.ipc.on('git-history-select', (_event, id: string) => {
+    void git.select(id).then(async () => await loadHistory(false))
+  })
+  stopChanges = window.ipc.on('git-provider-changed', () => {
+    stale.value = true
+  })
+  window.addEventListener('focus', refreshAll)
+  await git.refresh()
+  await loadHistory(false)
+})
+onBeforeUnmount(() => {
+  stopListening?.()
+  stopChanges?.()
+  window.removeEventListener('focus', refreshAll)
+})
+</script>
+
+<style lang="less" scoped>
+#git-history {
+  padding: 16px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column;
+  .git-history-panes { display: grid; grid-template-columns: minmax(250px, 40%) minmax(0, 1fr); min-height: 0; flex: 1; gap: 16px; }
+  section { min-width: 0; overflow: auto; }
+  ol { padding: 0; margin: 0; list-style: none; }
+  li { display: flex; height: 54px; min-width: max-content; }
+  svg { flex-shrink: 0; }
+  li button { text-align: left; min-width: 0; max-width: 500px; overflow: hidden; }
+  small, li span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  pre { white-space: pre; font-size: 13px; }
+  h2 { font-size: 16px; }
+  .git-saved-file { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; overflow-wrap: anywhere; }
+}
+</style>

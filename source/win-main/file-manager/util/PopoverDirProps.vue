@@ -25,6 +25,11 @@
         <div><span>{{ formattedWordCount }}</span></div>
       </div>
       <hr>
+      <ButtonControl
+        v-bind:label="trans('Set Up Version Control…')"
+        v-on:click="openVersionControl"
+      ></ButtonControl>
+      <hr>
       <div style="display: flex; justify-content: space-between;">
         <!-- Sorting options -->
         <SelectControl
@@ -285,6 +290,13 @@ function openProjectPreferences (): void {
     payload: props.directory.path
   })
     .catch(err => console.error(err))
+  emit('close')
+}
+
+function openVersionControl (): void {
+  configStore.setConfigValue('git.enabled', true)
+  configStore.setConfigValue('window.currentSidebarTab', 'git')
+  configStore.setConfigValue('window.sidebarVisible', true)
   emit('close')
 }
 

@@ -40,6 +40,7 @@ import path from 'path'
 import { trans } from 'source/common/i18n-main'
 import LongRunningTaskProvider from './service-providers/long-running-tasks'
 import { SearchProvider } from './service-providers/search'
+import GitProvider from './service-providers/git'
 
 // We need module-global variables so that garbage collect won't shut down the
 // providers before the app is shut down.
@@ -94,6 +95,7 @@ export class AppServiceContainer {
   private readonly _documentManager: DocumentManager
   private readonly _lrtProvider: LongRunningTaskProvider
   private readonly _searchProvider: SearchProvider
+  private readonly _gitProvider: GitProvider
   private _isBooted: boolean
 
   constructor () {
@@ -133,6 +135,7 @@ export class AppServiceContainer {
     this._commandProvider = new CommandProvider(this)
     this._menuProvider = new MenuProvider(this._logProvider, this._configProvider, this._recentDocsProvider, this._commandProvider, this._windowProvider, this._documentManager)
     this._updateProvider = new UpdateProvider(this._logProvider, this._configProvider, this._commandProvider, this._windowProvider)
+    this._gitProvider = new GitProvider(this)
   }
 
   /**
@@ -187,6 +190,7 @@ export class AppServiceContainer {
     // Boot the commands before the window provider to ensure the handler for
     // application requests from windows is registered before any window opens
     await this._informativeBoot(this._commandProvider, 'CommandProvider')
+    await this._informativeBoot(this._gitProvider, 'GitProvider')
     await this._informativeBoot(this._windowProvider, 'WindowManager')
 
     await this._informativeBoot(this._tagProvider, 'TagProvider')
@@ -247,6 +251,7 @@ export class AppServiceContainer {
    * Prepares quitting the app by shutting down the service providers
    */
   async shutdown (): Promise<void> {
+    await this._safeShutdown(this._gitProvider, 'GitProvider')
     await this._safeShutdown(this._lrtProvider, 'Long-running Task Provider')
     await this._safeShutdown(this._commandProvider, 'CommandProvider')
     await this._safeShutdown(this._documentManager, 'DocumentManager')

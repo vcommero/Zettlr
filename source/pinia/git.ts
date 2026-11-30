@@ -1,0 +1,109 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import type { GitAvailability, GitRepository, GitRequest, GitResult, GitSnapshot } from '@dts/common/git'
+
+/** Shared, typed renderer boundary. Runtime authorization lives in the main process. */
+export async function gitRequest<T> (request: GitRequest): Promise<T> {
+  const result = await window.ipc.invoke('git-provider', request) as GitResult<T>
+  if (!result.ok) {
+    throw new Error(result.error)
+  }
+  return result.value
+}
+
+export const useGitStore = defineStore('git', () => {
+  const availability = ref<GitAvailability>({ available: false, executable: '' })
+  const repositories = ref<GitRepository[]>([])
+  const selectedId = ref('')
+  const snapshot = ref<GitSnapshot>()
+  const busy = ref(false)
+  const error = ref('')
+  // Keep drafts when switching repositories or sidebar tabs; never clear on errors.
+  const messages = ref<Record<string, string>>({})
+  let pendingRefresh = false
+  let operationError = ''
+
+  async function refresh (): Promise<void> {
+    if (busy.value) {
+      pendingRefresh = true; return
+    }
+    busy.value = true
+    error.value = operationError
+    const selected = selectedId.value
+    try {
+      availability.value = await gitRequest<GitAvailability>({ command: 'availability' })
+      if (!availability.value.available) {
+        snapshot.value = undefined; return
+      }
+      repositories.value = await gitRequest<GitRepository[]>({ command: 'list' })
+      if (!repositories.value.some(r => r.id === selectedId.value)) {
+        selectedId.value = repositories.value[0]?.id ?? ''
+      }
+      const id = selectedId.value
+      if (id === '') {
+        snapshot.value = undefined
+      } else {
+        const value = await gitRequest<GitSnapshot>({ command: 'status', repositoryId: id })
+        if (id === selectedId.value) {
+          snapshot.value = value
+        }
+      }
+    } catch (err) {
+      snapshot.value = undefined
+      error.value = err instanceof Error ? err.message : String(err)
+    } finally {
+      busy.value = false
+      if (pendingRefresh || (selected !== selectedId.value && snapshot.value?.repository.id !== selectedId.value)) {
+        pendingRefresh = false
+        void refresh()
+      }
+    }
+  }
+
+  async function act (request: GitRequest): Promise<boolean> {
+    if (busy.value) {
+      return false
+    }
+    busy.value = true
+    operationError = ''
+    error.value = ''
+    let failure = ''
+    try {
+      await gitRequest(request)
+      return true
+    } catch (err) {
+      failure = err instanceof Error ? err.message : String(err)
+      operationError = failure
+      return false
+    } finally {
+      busy.value = false
+      pendingRefresh = false
+      // Mutations can partially complete even when Git fails or is cancelled.
+      await refresh()
+      if (failure !== '') {
+        error.value = failure
+      }
+    }
+  }
+
+  async function cancel (): Promise<void> {
+    try {
+      await gitRequest({ command: 'cancel', repositoryId: selectedId.value })
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err)
+    }
+  }
+
+  async function select (id: string): Promise<void> {
+    selectedId.value = id
+    snapshot.value = undefined
+    await refresh()
+  }
+
+  function clearError (): void {
+    operationError = ''
+    error.value = ''
+  }
+
+  return { availability, repositories, selectedId, snapshot, busy, error, messages, refresh, act, select, cancel, clearError }
+})

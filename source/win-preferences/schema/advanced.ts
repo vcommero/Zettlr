@@ -42,6 +42,16 @@ export function getAdvancedFields (config: ConfigOptions): PreferencesFieldset[]
 
   return [
     {
+      title: trans('Version Control'),
+      group: PreferencesGroups.Advanced,
+      infoString: trans('Optional Git integration. Requires Git 2.31 or newer installed separately. Attach trusted repositories and configure the Git executable from the Version Control sidebar.'),
+      fields: [{
+        type: 'checkbox',
+        label: trans('Show the Version Control sidebar tab'),
+        model: 'git.enabled'
+      }]
+    },
+    {
       title: trans('Pattern for new file names'),
       infoString: trans('Zettlr uses this pattern to generate new filenames. By default, it just uses a new Zettelkasten ID.'),
       group: PreferencesGroups.Advanced,

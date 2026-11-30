@@ -146,7 +146,10 @@ export async function parse (currentPath: string): Promise<DirDescriptor> {
   }
 
   try {
-    dir.isGitRepository = (await fs.lstat(path.join(dir.path, '.git'))).isDirectory()
+    // A linked worktree/submodule uses a .git file. This is only a display hint;
+    // the optional Git provider uses Git itself for authoritative discovery.
+    const gitEntry = await fs.lstat(path.join(dir.path, '.git'))
+    dir.isGitRepository = gitEntry.isDirectory() || gitEntry.isFile()
   } catch (err: unknown) {}
 
   // Retrieve the metadata

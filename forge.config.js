@@ -269,6 +269,7 @@ module.exports = {
             generateRendererEntrypoint('main_window', 'win-main'),
             generateRendererEntrypoint('print', 'win-print'),
             generateRendererEntrypoint('log_viewer', 'win-log-viewer'),
+            generateRendererEntrypoint('git', 'win-git'),
             generateRendererEntrypoint('preferences', 'win-preferences'),
             generateRendererEntrypoint('tag_manager', 'win-tag-manager'),
             generateRendererEntrypoint('paste_image', 'win-paste-image'),

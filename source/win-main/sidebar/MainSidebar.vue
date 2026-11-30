@@ -18,6 +18,7 @@
       <ReferencesTab v-show="currentTab === 'references'"></ReferencesTab>
       <RelatedFilesTab v-show="currentTab === 'relatedFiles'"></RelatedFilesTab>
       <OtherFilesTab v-show="currentTab === 'attachments'"></OtherFilesTab>
+      <VersionControlTab v-if="configStore.config.git.enabled && currentTab === 'git'"></VersionControlTab>
     </div>
   </div>
 </template>
@@ -44,6 +45,7 @@ import ToCTab from './ToCTab.vue'
 import ReferencesTab from './ReferencesTab.vue'
 import RelatedFilesTab from './RelatedFilesTab.vue'
 import OtherFilesTab from './OtherFilesTab.vue'
+import VersionControlTab from './VersionControlTab.vue'
 import { useConfigStore } from 'source/pinia'
 
 const configStore = useConfigStore()
@@ -53,9 +55,12 @@ const emit = defineEmits<{
   (e: 'jump-to-line', line: number): void
 }>()
 
-const currentTab = computed(() => configStore.config.window.currentSidebarTab)
+const currentTab = computed(() => {
+  const tab = configStore.config.window.currentSidebarTab
+  return tab === 'git' && !configStore.config.git.enabled ? 'toc' : tab
+})
 
-const tabs = [
+const tabs = computed(() => [
   {
     icon: 'indent',
     id: 'toc',
@@ -79,8 +84,9 @@ const tabs = [
     id: 'attachments',
     target: 'sidebar-files',
     label: trans('Other files')
-  }
-]
+  },
+  ...(configStore.config.git.enabled ? [{ icon: 'git', id: 'git', target: 'sidebar-git', label: trans('Version Control') }] : [])
+])
 
 function setCurrentTab (which: string): void {
   configStore.setConfigValue('window.currentSidebarTab', which)

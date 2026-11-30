@@ -1,0 +1,74 @@
+/** Shared Git IPC contracts. No renderer may submit arbitrary Git arguments. */
+export interface GitAvailability {
+  available: boolean
+  executable: string
+  version?: string
+  reason?: string
+}
+
+export interface GitRepository {
+  id: string
+  root: string
+  gitDir: string
+  commonDir: string
+}
+
+export interface GitFileStatus {
+  path: string
+  originalPath?: string
+  index: string
+  worktree: string
+  conflict: boolean
+}
+
+export interface GitStatus {
+  branch: string|null
+  head: string|null
+  upstream: string|null
+  ahead: number
+  behind: number
+  files: GitFileStatus[]
+  /** Detect changes to the staged snapshot between review and commit. */
+  indexToken: string
+}
+
+export interface GitCommit {
+  oid: string
+  parents: string[]
+  author: string
+  date: string
+  subject: string
+  refs: string
+}
+
+export interface GitHistory {
+  commits: GitCommit[]
+  hasMore: boolean
+}
+
+export interface GitRemote {
+  name: string
+  url: string
+}
+
+export interface GitSnapshot {
+  repository: GitRepository
+  status: GitStatus
+  remotes: GitRemote[]
+  unsavedFiles: string[]
+}
+
+export type GitDiffTarget = 'worktree'|'index'
+
+type Commands<C extends string, P = unknown> = { [K in C]: { command: K } & P }[C]
+
+export type GitRequest =
+  | Commands<'availability'|'list'|'attach'|'configure-executable'|'help'>
+  | Commands<'status'|'disable'|'open-history'|'cancel', { repositoryId: string }>
+  | Commands<'stage'|'unstage', { repositoryId: string, paths: string[] }>
+  | { command: 'commit', repositoryId: string, message: string, indexToken: string }
+  | { command: 'diff', repositoryId: string, path: string, target: GitDiffTarget }
+  | { command: 'history', repositoryId: string, skip: number, path?: string }
+  | { command: 'commit-diff', repositoryId: string, oid: string }
+
+export type GitResult<T> = { ok: true, value: T }|{ ok: false, error: string }

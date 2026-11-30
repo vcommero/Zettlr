@@ -116,6 +116,10 @@ export interface ConfigOptions {
   debug: boolean
   checkForBeta: boolean
 
+  git: {
+    enabled: boolean
+  }
+
   app: {
     openFiles: string[]
     openWorkspaces: string[]
@@ -249,7 +253,7 @@ export interface ConfigOptions {
     vibrancy: boolean
     sidebarVisible: boolean
     fileManagerVisible: boolean
-    currentSidebarTab: 'toc'|'references'|'relatedFiles'|'attachments'
+    currentSidebarTab: 'toc'|'references'|'relatedFiles'|'attachments'|'git'
     recentGlobalSearches: string[]
   }
   ui: {
@@ -304,6 +308,7 @@ export function getConfigTemplate (): ConfigOptions {
   return {
     version: app.getVersion(), // Useful for migrating
     buildDate: __BUILD_DATE__,
+    git: { enabled: false },
     app: {
       openFiles: [],
       openWorkspaces: []

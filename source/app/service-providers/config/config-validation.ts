@@ -31,6 +31,7 @@ const RULES = {
   'zkn.idGen': 'required|string|min:2|default:',
   attachmentExtensions: 'optional|array',
   debug: 'required|boolean|default:false',
+  'git.enabled': 'required|boolean|default:false',
   title: 'required|string|default:',
   'editor.indentUnit': 'required|number|min:1|max:24',
   'editor.boldFormatting': 'required|string|in:__,**|default:**',
