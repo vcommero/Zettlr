@@ -23,18 +23,56 @@ Branch: `overhauled-git-integration`, created from freshly fetched
 
 ## Milestones (sequencing, not reduced scope)
 
+**Current position:** Foundation is complete. Inspection and Local authoring are
+partially implemented; their remaining UX/validation work is listed below.
+Repository operations and remote Git operations are not implemented. Hardening
+is in progress. A committed checkpoint is not necessarily a completed milestone.
+Checked subitems mean implemented/tested as described, not platform release approval.
+
 - [x] Foundation: typed contracts, bounded/cancellable runner, executable discovery,
   runtime-validated IPC, repository registry and trust.
+  - [x] Optional enablement, missing-Git controls, native trust/setup dialogs.
+  - [x] Typed CLI/IPC boundary, repository registry and worktree discovery.
+  - [x] Cancellation, bounded output, operation queue and provider lifecycle tests.
 - [ ] Inspection: sidebar, refresh, history window, graph, diffs, worktrees.
-  Implemented basic graph/history, unified diffs, worktrees; richer comparisons,
-  file-context integration and UI validation remain below.
+  - [x] Sidebar status, branch/upstream/remotes display and targeted refresh.
+  - [x] Read-only history window, basic graph, file filter and unified source diffs.
+  - [x] Multiple repositories/worktrees and stale-page protection.
+  - [ ] Side-by-side/word-level and commit-pair comparisons; file-context entry point.
+  - [ ] Real Electron/UI validation and large-list scalability.
 - [ ] Local authoring: explicit stage/unstage, exact-index commits, stale-index
   checks, identity/signing diagnostics, preservation of unsaved buffers.
+  - [x] Explicit file staging/unstaging, unborn HEAD, renames and partial staging.
+  - [x] Exact-index commits, stale-index/HEAD checks and commit-message drafts.
+  - [x] Saved-file/unsaved-buffer distinction; Git failures displayed without
+    bypassing hooks or signing.
+  - [ ] Guided/actionable identity and signing diagnostics beyond Git's error text.
+  - [ ] Real multi-window/editor validation of the local-authoring workflow.
 - [ ] Repository operations: init/clone, remote configuration, branch operations,
   cross-window document/autosave barrier.
+  - [ ] Cross-window document/autosave safety barrier — **next critical milestone work**.
+  - [ ] Initialize/clone, remote editing, branch creation/switching and upstream setup.
 - [ ] Remote workflows: fetch/pull/push/sync, upstream selection, configured pull
   policy, conflict lifecycle and guided authentication.
+  - [x] Introductory SSH/HTTPS authentication help (not the complete guided setup).
+  - [ ] Fetch/pull/push/sync, publish/upstream prompts and pull-policy handling.
+  - [ ] Conflict continue/abort and complete authentication guidance/diagnostics.
 - [ ] Hardening: accessibility, translations, performance, tests and packaging.
+  - [x] Automated runner/service/store/provider tests and main/renderer build smoke checks.
+  - [ ] Document-safety/remote integration tests as those features are implemented.
+  - [ ] Accessibility, translation completion, performance and real GUI/platform/package checks.
+
+### Committed checkpoints
+
+| Commit | Delivered checkpoint | Milestone coverage |
+| --- | --- | --- |
+| `ff046f351` | Optional Git foundation, basic inspection and local commits | Foundation; partial Inspection and Local authoring |
+| `377541b7d` | Provider authorization/lifecycle safety and regression tests | Foundation/Hardening support |
+| `65165784b` | History-pagination consistency and regression tests | Inspection/Hardening support |
+
+Latest recorded full-suite result: **482 passed**. This does not replace the
+outstanding real GUI/platform validation. See checkpoint sections below for the
+commands and validation performed at each stage.
 
 ## Safety gate for remaining working-tree operations
 
