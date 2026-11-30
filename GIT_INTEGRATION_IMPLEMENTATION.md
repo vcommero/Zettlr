@@ -547,3 +547,17 @@ and remove them afterward. No user repositories/remotes are used as test fixture
   dialogs, real multi-window editing, platform credentials/signing and accessibility
   acceptance remain open. The old `out/` package was not reused as evidence or
   overwritten. This is a tested hardening checkpoint, **not release sign-off**.
+
+## Packaged-runtime fix checkpoint (2026-11-30)
+
+- The approved main build and a fresh Linux x64 production package succeeded.
+  Expanded packaged two-window/native transfer tests then exposed an asynchronous
+  visual-indent measurement using old conflict-text positions after rebase Abort
+  restored a shorter file. Workflow assertions alone missed the console error;
+  the packaged harness now captures renderer errors before declaring success.
+- Visual-indent layout reads now ignore positions captured for a different
+  document. A real CodeMirror regression failed with a stale-position assertion
+  before the fix and passed afterward. Full suite: **613 passed**; type checking,
+  focused visual-indent lint and `git diff --check` passed.
+- This fix is committed independently. A new production package and final runtime
+  checks are required after it; the earlier package is not evidence for the fix.

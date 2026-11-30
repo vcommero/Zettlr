@@ -54,6 +54,7 @@ const tabReplaceDeco = new MatchDecorator({
 
 function render (view: EditorView, measurements?: Map<string, number>): RangeSet<Decoration> {
   const ranges: Array<Range<Decoration>> = []
+  const measuredDocument = view.state.doc
 
   for (const { from, to } of view.visibleRanges) {
     for (let pos = from; pos <= to;) {
@@ -87,6 +88,9 @@ function render (view: EditorView, measurements?: Map<string, number>): RangeSet
 
       view.requestMeasure({
         read (view) {
+          // A queued layout read may outlive an edit or a full Git reload.
+          // Its captured line positions belong only to the original document.
+          if (view.state.doc !== measuredDocument) {return}
           const pos = line.from + columnLineTextStart
 
           // Skip drawing indentations if the line is within a
