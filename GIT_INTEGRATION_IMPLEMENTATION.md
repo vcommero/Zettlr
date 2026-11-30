@@ -102,9 +102,8 @@ milestone should have its own commit so it can be reverted independently.
 
 ### Remaining work, in suggested order
 
-1. Add provider-level Electron/IPC tests: sender/frame rejection, native-dialog
-   cancellation, settings persistence, enable/disable during active operations,
-   watcher lifecycle and history-window navigation. Manually exercise current UI.
+1. Provider-level platform-boundary regression tests are implemented (see the
+   checkpoint below). Real Electron/native-dialog and manual UI testing remain.
 2. Build/test the cross-window document/autosave barrier described above. Current
    `DocumentManager.saveFile()` marks versions before async disk writes; cleanliness
    alone does NOT prove writes are drained. Authority/editor messages also need
@@ -159,3 +158,25 @@ dependencies or changing the lockfile.
 
 Tests create isolated HOME/config and repositories under `.yarn/zettlr-git-test-*`
 and remove them afterward. No user repositories/remotes are used as test fixtures.
+
+## Provider-safety milestone (2026-11-29)
+
+- First milestone: `ff046f351` — optional repository inspection and local commits.
+- Separated production Electron bindings (`git/index.ts`) from provider lifecycle
+  (`git/git-provider.ts`) through a typed `git/runtime.ts` boundary. Tests run the
+  actual IPC dispatch, settings and lifecycle code with fake platform services;
+  these are not a substitute for an Electron runtime smoke test.
+- Added 25 provider tests covering sender/frame rejection, destroyed windows,
+  missing Git, native-dialog cancellation, persisted/restored/revoked trust,
+  executable replacement, malformed settings, repository-identity changes,
+  history-window reuse/navigation restrictions, debounced notifications,
+  cancellation, shutdown draining, concurrent reattachment and error privacy.
+- Fixed destroyed-window authorization and stale executable-validation results
+  after disable/re-enable. Pending native setup flows are generation-checked;
+  disabled/shut-down integration cannot be resurrected by late results. Version
+  probes/discovery accept cancellation and shutdown waits for tracked work.
+- Validation: full suite **476 passed** with workspace-local TMPDIR; type checking
+  passed; focused Git source lint passed; main-process webpack smoke build passed
+  with the same optional shescape dependency warning noted above.
+- The next critical functional milestone is still the cross-window document and
+  autosave safety barrier. Checkout/pull/sync remain unexposed until it is tested.

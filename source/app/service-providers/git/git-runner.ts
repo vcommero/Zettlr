@@ -172,10 +172,10 @@ export class GitRunner {
   }
 }
 
-export async function checkGit (override = ''): Promise<GitAvailability> {
+export async function checkGit (override = '', signal?: AbortSignal): Promise<GitAvailability> {
   try {
     const executable = await findGitExecutable(override)
-    const { stdout } = await new GitRunner(executable).run(['--version'], { cwd: path.dirname(executable), timeoutMs: 5000 })
+    const { stdout } = await new GitRunner(executable).run(['--version'], { cwd: path.dirname(executable), timeoutMs: 5000, signal })
     const match = /git version (\d+)\.(\d+)(?:\.(\d+))?/.exec(stdout.toString('utf8'))
     // --path-format=absolute requires Git 2.31. No bundled fallback.
     if (match === null || Number(match[1]) < 2 || (Number(match[1]) === 2 && Number(match[2]) < 31)) {
