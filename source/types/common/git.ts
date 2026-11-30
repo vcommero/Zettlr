@@ -51,12 +51,26 @@ export interface GitHistory {
 export interface GitRemote {
   name: string
   url: string
+  fetchUrls: string[]
+  pushUrls: string[]
+  /** Fingerprint of local remote configuration, never credentials themselves. */
+  configToken: string
+}
+
+export interface GitBranch {
+  ref: string
+  name: string
+  oid: string
+  remote: boolean
+  upstream: string
+  checkedOut: boolean
 }
 
 export interface GitSnapshot {
   repository: GitRepository
   status: GitStatus
   remotes: GitRemote[]
+  branches: GitBranch[]
   unsavedFiles: string[]
 }
 
@@ -65,12 +79,18 @@ export type GitDiffTarget = 'worktree'|'index'
 type Commands<C extends string, P = unknown> = { [K in C]: { command: K } & P }[C]
 
 export type GitRequest =
-  | Commands<'availability'|'list'|'attach'|'configure-executable'|'help'>
+  | Commands<'availability'|'list'|'attach'|'configure-executable'|'help'|'cancel-setup'>
+  | { command: 'initialize', initialBranch: string }
+  | { command: 'clone', url: string, folderName: string, branch?: string }
   | Commands<'status'|'disable'|'open-history'|'cancel', { repositoryId: string }>
   | Commands<'stage'|'unstage', { repositoryId: string, paths: string[] }>
   | { command: 'commit', repositoryId: string, message: string, indexToken: string }
   | { command: 'diff', repositoryId: string, path: string, target: GitDiffTarget }
   | { command: 'history', repositoryId: string, skip: number, path?: string, revisionToken?: string }
   | { command: 'commit-diff', repositoryId: string, oid: string }
+  | { command: 'create-branch', repositoryId: string, name: string, indexToken: string }
+  | { command: 'switch-branch', repositoryId: string, ref: string, oid: string, localName?: string, indexToken: string }
+  | { command: 'set-upstream', repositoryId: string, branch: string, oid: string, upstream: string|null, upstreamOid?: string }
+  | { command: 'set-remote', repositoryId: string, name: string, fetchUrl?: string, pushUrl?: string, configToken?: string }
 
 export type GitResult<T> = { ok: true, value: T }|{ ok: false, error: string }

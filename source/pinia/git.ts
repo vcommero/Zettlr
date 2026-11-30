@@ -17,6 +17,7 @@ export const useGitStore = defineStore('git', () => {
   const selectedId = ref('')
   const snapshot = ref<GitSnapshot>()
   const busy = ref(false)
+  const settingUp = ref(false)
   const error = ref('')
   // Keep drafts when switching repositories or sidebar tabs; never clear on errors.
   const messages = ref<Record<string, string>>({})
@@ -65,11 +66,18 @@ export const useGitStore = defineStore('git', () => {
       return false
     }
     busy.value = true
+    settingUp.value = request.command === 'initialize' || request.command === 'clone'
     operationError = ''
     error.value = ''
     let failure = ''
     try {
-      await gitRequest(request)
+      const value = await gitRequest<unknown>(request)
+      if (value === false) {
+        return false
+      } // Native Cancel is not a successful mutation.
+      if ([ 'attach', 'initialize', 'clone' ].includes(request.command) && typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string') {
+        selectedId.value = value.id
+      }
       return true
     } catch (err) {
       failure = err instanceof Error ? err.message : String(err)
@@ -77,6 +85,7 @@ export const useGitStore = defineStore('git', () => {
       return false
     } finally {
       busy.value = false
+      settingUp.value = false
       pendingRefresh = false
       // Mutations can partially complete even when Git fails or is cancelled.
       await refresh()
@@ -88,7 +97,7 @@ export const useGitStore = defineStore('git', () => {
 
   async function cancel (): Promise<void> {
     try {
-      await gitRequest({ command: 'cancel', repositoryId: selectedId.value })
+      await gitRequest(settingUp.value ? { command: 'cancel-setup' } : { command: 'cancel', repositoryId: selectedId.value })
     } catch (err) {
       error.value = err instanceof Error ? err.message : String(err)
     }
@@ -105,5 +114,5 @@ export const useGitStore = defineStore('git', () => {
     error.value = ''
   }
 
-  return { availability, repositories, selectedId, snapshot, busy, error, messages, refresh, act, select, cancel, clearError }
+  return { availability, repositories, selectedId, snapshot, busy, settingUp, error, messages, refresh, act, select, cancel, clearError }
 })

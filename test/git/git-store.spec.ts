@@ -6,7 +6,7 @@ import type { GitRequest, GitResult, GitSnapshot } from '../../source/types/comm
 describe('Git renderer store', () => {
   const repository = { id: 'a'.repeat(64), root: '/notes', gitDir: '/notes/.git', commonDir: '/notes/.git' }
   const snapshot: GitSnapshot = {
-    repository, remotes: [], unsavedFiles: [],
+    repository, remotes: [], branches: [], unsavedFiles: [],
     status: { branch: 'main', head: null, upstream: null, ahead: 0, behind: 0, files: [], indexToken: 'b'.repeat(64) }
   }
   let original: PropertyDescriptor|undefined
@@ -77,5 +77,40 @@ describe('Git renderer store', () => {
   it('propagates structured main-process errors', async () => {
     respond = async () => ({ ok: false, error: 'Repository is not enabled' })
     await assert.rejects(gitRequest({ command: 'status', repositoryId: repository.id }), /not enabled/)
+  })
+
+  it('selects a newly attached repository instead of leaving the old one selected', async () => {
+    const added = { ...repository, id: 'c'.repeat(64), root: '/new-notes' }
+    const normal = respond
+    respond = async request => request.command === 'attach' ? { ok: true, value: added }
+      : request.command === 'list' ? { ok: true, value: [repository, added] } : await normal(request)
+    const store = useGitStore()
+    await store.refresh()
+    assert.equal(await store.act({ command: 'attach' }), true)
+    assert.equal(store.selectedId, added.id)
+  })
+
+  it('routes cancellation of an unattached clone through cancel-setup', async () => {
+    let finish!: () => void
+    const normal = respond
+    respond = async request => request.command === 'clone'
+      ? await new Promise(resolve => { finish = () => resolve({ ok: false, error: 'cancelled' }) })
+      : await normal(request)
+    const store = useGitStore()
+    const pending = store.act({ command: 'clone', url: 'https://example.invalid/repo.git', folderName: 'notes' })
+    assert.equal(store.settingUp, true)
+    await store.cancel()
+    assert.equal(requests.at(-1)?.command, 'cancel-setup')
+    finish()
+    assert.equal(await pending, false)
+    assert.equal(store.settingUp, false)
+  })
+
+  it('does not report a cancelled native mutation as successful', async () => {
+    const normal = respond
+    respond = async request => request.command === 'initialize' ? { ok: true, value: false } : await normal(request)
+    const store = useGitStore()
+    assert.equal(await store.act({ command: 'initialize', initialBranch: 'main' }), false)
+    assert.equal(store.error, '')
   })
 })

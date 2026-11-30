@@ -6,8 +6,8 @@ import ProviderContract from '../provider-contract'
 import type { AppServiceContainer } from '../../app-service-container'
 import type { FSALEventPayload } from '../fsal'
 import type { GitAvailability, GitRepository, GitRequest, GitResult, GitSnapshot } from '@dts/common/git'
-import { GitError } from './git-runner'
-import { isInsideRepository } from './repository-service'
+import { GitError, redactGitOutput } from './git-runner'
+import { isInsideRepository, type GitWorkingTreeGuard } from './repository-service'
 import { validateGitRequest } from './validate-request'
 import type { GitProviderRuntime, GitRepositoryService } from './runtime'
 
@@ -31,6 +31,7 @@ export default class GitProvider extends ProviderContract {
   private cleanup: Promise<void> = Promise.resolve()
   private closed = false
   private readonly pendingTasks = new Map<Promise<unknown>, AbortController>()
+  private readonly setups = new Map<number, AbortController>()
 
   constructor (private readonly container: AppServiceContainer, private readonly runtime: GitProviderRuntime) {
     super()
@@ -124,6 +125,9 @@ export default class GitProvider extends ProviderContract {
     this.generation++
     this.initializationAbort?.abort()
     for (const controller of this.pendingTasks.values()) {
+      controller.abort()
+    }
+    for (const controller of this.setups.values()) {
       controller.abort()
     }
     const service = this.service
@@ -239,6 +243,9 @@ export default class GitProvider extends ProviderContract {
   private async handle (event: IpcMainInvokeEvent, request: GitRequest): Promise<unknown> {
     const win = this.runtime.windows.fromWebContents(event.sender)!
     const generation = this.generation
+    if (request.command === 'cancel-setup') {
+      this.setups.get(event.sender.id)?.abort(); return
+    }
     if (request.command === 'help') {
       await this.runtime.openExternal('https://git-scm.com/downloads')
       return
@@ -278,6 +285,57 @@ export default class GitProvider extends ProviderContract {
     if (request.command === 'list') {
       return service.list()
     }
+    if (request.command === 'initialize' || request.command === 'clone') {
+      if (this.setups.has(event.sender.id)) {
+        throw new GitError('Finish or cancel the current setup first.')
+      }
+      const controller = new AbortController()
+      this.setups.set(event.sender.id, controller)
+      const check = (): void => {
+        this.authorizeGeneration(event, generation)
+        if (controller.signal.aborted || this.service !== service) {
+          throw new GitError('Repository setup cancelled. Any partial files have been left in place; inspect the destination before retrying.')
+        }
+      }
+      try {
+        const selection = await this.runtime.dialog.showOpenDialog(win, {
+          title: this.runtime.trans(request.command === 'initialize' ? 'Select the folder to initialize' : 'Select the parent folder for the new clone'), properties: ['openDirectory']
+        })
+        check()
+        if (selection.canceled || selection.filePaths.length !== 1) {
+          return false
+        }
+        const selected = selection.filePaths[0]
+        const destination = request.command === 'clone' ? path.join(selected, request.folderName) : selected
+        const confirmation = await this.runtime.dialog.showMessageBox(win, {
+          type: 'warning', title: this.runtime.trans(request.command === 'initialize' ? 'Initialize and enable this repository?' : 'Clone and enable this repository?'),
+          message: destination,
+          detail: (request.command === 'clone' ? `${redactGitOutput(request.url)}\n` : `${request.initialBranch}\n`) +
+            this.runtime.trans('Proceed only if you trust this source and location. Git may run configured filters, hooks, SSH and credential helpers. Cloning contacts the source; no submodules are initialized. Existing repository metadata/destinations will not be overwritten. Failed or cancelled setup can leave partial files, which Zettlr will not delete.'),
+          buttons: [ this.runtime.trans('Cancel'), this.runtime.trans(request.command === 'initialize' ? 'Trust and Initialize' : 'Trust and Clone') ],
+          defaultId: 0, cancelId: 0, noLink: true,
+          checkboxLabel: this.runtime.trans('Open the resulting folder in Zettlr'), checkboxChecked: true
+        })
+        check()
+        if (confirmation.response !== 1) {
+          return false
+        }
+        const repo = await this.cancellable(controller, async signal => request.command === 'initialize'
+          ? await service.initialize(selected, request.initialBranch, signal)
+          : await service.clone(selected, request.folderName, request.url, request.branch, signal))
+        check()
+        await this.enableRepository(repo, service)
+        check()
+        if (confirmation.checkboxChecked) {
+          await this.container.commands.run('roots-add', [repo.root])
+        }
+        return repo
+      } finally {
+        if (this.setups.get(event.sender.id) === controller) {
+          this.setups.delete(event.sender.id)
+        }
+      }
+    }
     if (request.command === 'attach') {
       const selection = await this.runtime.dialog.showOpenDialog(win, { title: this.runtime.trans('Attach an existing Git repository'), properties: ['openDirectory'] })
       if (selection.canceled || selection.filePaths.length !== 1) {
@@ -299,14 +357,7 @@ export default class GitProvider extends ProviderContract {
       if (this.service !== service) {
         throw new GitError('Git settings changed. Please attach the repository again.')
       }
-      service.register(repo)
-      this.settings.repositories = [ ...this.settings.repositories.filter(r => r.id !== repo.id), repo ]
-      await this.saveSettings()
-      if (this.service !== service || !this.container.config.get().git.enabled) {
-        return
-      }
-      this.watchRepository(repo)
-      this.notify()
+      await this.enableRepository(repo, service)
       return repo
     }
     const repo = service.get(request.repositoryId)
@@ -331,13 +382,57 @@ export default class GitProvider extends ProviderContract {
       case 'status': {
         const status = await service.status(repo.id)
         const remotes = await service.remotes(repo.id)
+        const branches = await service.branches(repo.id)
         const open = await this.container.documents.getOpenFilesForWorkspace(repo.root)
-        return { repository: repo, status, remotes, unsavedFiles: [...new Set(open.filter(file => isInsideRepository(repo.root, file) && this.container.documents.isModified(file)))] } satisfies GitSnapshot
+        return { repository: repo, status, remotes, branches, unsavedFiles: [...new Set(open.filter(file => isInsideRepository(repo.root, file) && this.container.documents.isModified(file)))] } satisfies GitSnapshot
       }
       case 'history': return await service.history(repo.id, request.skip, request.path, request.revisionToken)
       case 'diff': return await service.diff(repo.id, request.path, request.target)
       case 'commit-diff': return await service.commitDiff(repo.id, request.oid)
       case 'open-history': this.openHistory(repo.id); return
+      case 'create-branch': case 'switch-branch': case 'set-upstream': case 'set-remote': {
+        const confirmation = await this.runtime.dialog.showMessageBox(win, {
+          type: 'warning', title: this.runtime.trans('Confirm repository change'), message: repo.root,
+          detail: request.command === 'set-remote'
+            ? `${request.name}\n${redactGitOutput(request.fetchUrl ?? '')}\n${redactGitOutput(request.pushUrl ?? '')}\n${this.runtime.trans('Change local remote configuration only. Blank unchanged fields are preserved; clearing a push override uses the fetch URL. No fetch or push runs now.')}`
+            : request.command === 'set-upstream'
+              ? `${request.branch} → ${request.upstream ?? this.runtime.trans('No upstream')}\n${this.runtime.trans('Change local upstream configuration only. No network operation runs now.')}`
+              : `${request.command === 'create-branch' ? request.name : request.ref}\n${this.runtime.trans('Switch branches after coordinating every editor window. Unsaved repository files require Save and Continue or Cancel. Staged, unstaged or untracked changes block switching; nothing is stashed or discarded. If HEAD is detached, create a branch first to retain unreferenced commits.')}`,
+          buttons: [ this.runtime.trans('Cancel'), this.runtime.trans('Continue') ], defaultId: 0, cancelId: 0, noLink: true
+        })
+        this.authorizeGeneration(event, generation)
+        if (confirmation.response !== 1) {
+          return false
+        }
+        const guard: GitWorkingTreeGuard = async (repository, operation, signal) => {
+          try {
+            await this.container.documents.withWorkingTreeTransition(repository.root, async signal => {
+              this.authorizeGeneration(event, generation)
+              await operation(signal)
+            }, signal)
+          } catch (err) {
+            if (err instanceof GitError) {
+              throw err
+            }
+            // The document barrier's Save/Cancel/timeout errors must be actionable.
+            throw new GitError(err instanceof Error ? err.message : 'Could not coordinate editor windows. Save affected files and try again.')
+          }
+        }
+        try {
+          if (request.command === 'create-branch') {
+            await service.createBranch(repo.id, request.name, request.indexToken, guard)
+          } else if (request.command === 'switch-branch') {
+            await service.switchBranch(repo.id, request.ref, request.oid, request.indexToken, request.localName, guard)
+          } else if (request.command === 'set-upstream') {
+            await service.setUpstream(repo.id, request.branch, request.oid, request.upstream, request.upstreamOid)
+          } else {
+            await service.setRemote(repo.id, request.name, request.fetchUrl, request.pushUrl, request.configToken)
+          }
+        } finally {
+          this.notify()
+        }
+        return
+      }
       case 'stage': case 'unstage': case 'commit':
         try {
           if (request.command === 'stage') {
@@ -352,6 +447,17 @@ export default class GitProvider extends ProviderContract {
         }
         return
     }
+  }
+
+  private async enableRepository (repo: GitRepository, service: GitRepositoryService): Promise<void> {
+    service.register(repo)
+    this.settings.repositories = [ ...this.settings.repositories.filter(r => r.id !== repo.id), repo ]
+    await this.saveSettings()
+    if (this.service !== service || !this.container.config.get().git.enabled) {
+      return
+    }
+    this.watchRepository(repo)
+    this.notify()
   }
 
   private openHistory (repositoryId: string): void {

@@ -37,7 +37,7 @@ export class GitOperationCoordinator {
     await Promise.all(pending)
   }
 
-  async run<T> (commonDir: string, repositoryId: string, task: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  async run<T> (commonDir: string, repositoryId: string, task: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
     if (this.closed) {
       throw new GitError('Git integration has been disabled.')
     }
@@ -51,6 +51,11 @@ export class GitOperationCoordinator {
       release = resolve
     })
     const operation = { repositoryId, controller: new AbortController(), done }
+    const abort = (): void => operation.controller.abort()
+    signal?.addEventListener('abort', abort, { once: true })
+    if (signal?.aborted === true) {
+      abort()
+    }
     queue.push(operation)
     this.queues.set(commonDir, queue)
     try {
@@ -60,6 +65,7 @@ export class GitOperationCoordinator {
       }
       return await task(operation.controller.signal)
     } finally {
+      signal?.removeEventListener('abort', abort)
       queue.splice(queue.indexOf(operation), 1)
       if (queue.length === 0) {
         this.queues.delete(commonDir)

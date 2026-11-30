@@ -10,7 +10,7 @@
     <p v-if="git.busy" role="status">
       {{ trans('Git operation in progress…') }}
     </p>
-    <button v-if="git.busy && git.selectedId !== ''" v-on:click="git.cancel()">
+    <button v-if="git.busy && !git.settingUp && git.selectedId !== ''" v-on:click="git.cancel()">
       {{ trans('Cancel operation') }}
     </button>
     <GitSetup></GitSetup>
@@ -46,9 +46,10 @@
       <details v-if="git.snapshot.remotes.length > 0">
         <summary>{{ trans('Remotes') }}</summary>
         <p v-for="remote in git.snapshot.remotes" v-bind:key="remote.name">
-          {{ remote.name }}: {{ remote.url }}
+          {{ remote.name }}: {{ trans('Fetch') }} {{ remote.fetchUrls.join(', ') }} · {{ trans('Push') }} {{ remote.pushUrls.join(', ') }}
         </p>
       </details>
+      <RepositoryControls></RepositoryControls>
       <section v-for="group in groups" v-bind:key="group.name">
         <h2>{{ group.name }} · {{ group.files.length }}</h2>
         <ul class="git-files">
@@ -87,6 +88,7 @@
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { trans } from '@common/i18n-renderer'
 import GitSetup from '@common/vue/git/GitSetup.vue'
+import RepositoryControls from '@common/vue/git/RepositoryControls.vue'
 import { gitRequest, useGitStore } from 'source/pinia/git'
 import type { GitDiffTarget } from '@dts/common/git'
 

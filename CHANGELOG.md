@@ -2,6 +2,12 @@
 
 ## GUI and Functionality
 
+- **Feature**: Optional Version Control integration uses your installed Git for
+  repository setup/cloning, status, staging, commits, history and source diffs.
+  Branch creation/switching coordinates open editors and autosave; remote URLs
+  and existing branch upstreams can be configured explicitly. Enable the feature
+  in Advanced preferences and trust repositories individually. Git must be
+  installed separately; nothing is committed or published automatically.
 - We have corrected a citation error in the "citing" section of the Zettlr
   tutorial. The provided Marx-quote was correctly attributed to the German
   edition of the Marx-Engels-Werke (MEW) [2017/1962], page 249, but the wording

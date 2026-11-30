@@ -1,6 +1,7 @@
 import type { GitRequest } from '@dts/common/git'
 import { GitError } from './git-runner'
 import { validateRepositoryPath } from './repository-service'
+import { validateBranchName, validateBranchRef, validateOid, validateToken, validateRemoteName, validateRemoteUrl, validateFolderName } from './input-validation'
 
 export function validateGitRequest (value: unknown): asserts value is GitRequest {
   if (typeof value !== 'object' || value === null || !('command' in value)) {
@@ -10,13 +11,54 @@ export function validateGitRequest (value: unknown): asserts value is GitRequest
   if (typeof req.command !== 'string') {
     throw new GitError('Invalid Git command.')
   }
-  if ([ 'availability', 'list', 'attach', 'configure-executable', 'help' ].includes(req.command)) {
+  if ([ 'availability', 'list', 'attach', 'configure-executable', 'help', 'cancel-setup' ].includes(req.command)) {
+    return
+  }
+  if (req.command === 'initialize') {
+    validateBranchName(req.initialBranch); return
+  }
+  if (req.command === 'clone') {
+    validateRemoteUrl(req.url); validateFolderName(req.folderName)
+    if (req.branch !== undefined) {
+      validateBranchName(req.branch)
+    }
     return
   }
   if (typeof req.repositoryId !== 'string' || !/^[0-9a-f]{64}$/.test(req.repositoryId)) {
     throw new GitError('Invalid repository ID.')
   }
   switch (req.command) {
+    case 'create-branch': validateBranchName(req.name); validateToken(req.indexToken); return
+    case 'switch-branch':
+      validateBranchRef(req.ref); validateOid(req.oid); validateToken(req.indexToken)
+      if (req.localName !== undefined) {
+        validateBranchName(req.localName)
+      }
+      if (typeof req.ref === 'string' && req.ref.startsWith('refs/remotes/') && req.localName === undefined) {
+        throw new GitError('Enter a local name for the tracking branch.')
+      }
+      return
+    case 'set-upstream':
+      validateBranchName(req.branch); validateOid(req.oid)
+      if (req.upstream !== null) {
+        validateBranchRef(req.upstream); validateOid(req.upstreamOid)
+      }
+      return
+    case 'set-remote':
+      validateRemoteName(req.name)
+      if (req.fetchUrl !== undefined) {
+        validateRemoteUrl(req.fetchUrl)
+      }
+      if (req.pushUrl !== undefined && req.pushUrl !== '') {
+        validateRemoteUrl(req.pushUrl)
+      }
+      if (req.configToken !== undefined) {
+        validateToken(req.configToken)
+      }
+      if (req.fetchUrl === undefined && req.pushUrl === undefined) {
+        throw new GitError('Enter a fetch or push URL to change.')
+      }
+      return
     case 'status': case 'disable': case 'open-history': case 'cancel': return
     case 'stage': case 'unstage':
       if (!Array.isArray(req.paths) || req.paths.length === 0 || req.paths.length > 500) {

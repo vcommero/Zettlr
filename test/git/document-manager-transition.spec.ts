@@ -10,6 +10,7 @@ import type { DocumentManagerRuntime } from '../../source/app/service-providers/
 import type { DocumentTransitionMessage } from '../../source/types/common/document-transition'
 import { deferred } from './test-utils'
 import { GitRunner, findGitExecutable, gitEnvironment } from '../../source/app/service-providers/git/git-runner'
+import { RepositoryService } from '../../source/app/service-providers/git/repository-service'
 
 describe('Document manager working-tree integration', function () {
   this.timeout(10000)
@@ -287,10 +288,19 @@ describe('Document manager working-tree integration', function () {
     await git('checkout', 'main')
     const old = await manager.getDocument(note)
     const timestamp = (await fs.stat(note)).mtime
-    await manager.withWorkingTreeTransition(root, async signal => {
-      await runner.run(['checkout', 'other'], { cwd: root, signal })
-      await fs.utimes(note, timestamp, timestamp)
-    })
+    const repositories = new RepositoryService(runner)
+    try {
+      const repository = await repositories.discover(root)
+      repositories.register(repository)
+      const branch = (await repositories.branches(repository.id)).find(branch => branch.name === 'other')!
+      const token = (await repositories.status(repository.id)).indexToken
+      await repositories.switchBranch(repository.id, branch.ref, branch.oid, token, undefined, async (_repository, operation, signal) => {
+        await manager.withWorkingTreeTransition(root, async signal => {
+          await operation(signal)
+          await fs.utimes(note, timestamp, timestamp)
+        }, signal)
+      })
+    } finally {await repositories.shutdown()}
     assert.equal((await manager.getDocument(note)).content, 'other branch')
     assert.equal(await push(note, old.documentId, 0, 'initial', 'stale overwrite'), false)
     assert.equal(await fs.readFile(note, 'utf8'), 'other branch')

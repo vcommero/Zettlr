@@ -9,6 +9,7 @@ import GitProvider from '../../source/app/service-providers/git/git-provider'
 import type { GitProviderRuntime, GitRepositoryService } from '../../source/app/service-providers/git/runtime'
 import { GitError } from '../../source/app/service-providers/git/git-runner'
 import type { GitRepository, GitRequest, GitResult, GitStatus } from '../../source/types/common/git'
+import type { GitWorkingTreeGuard } from '../../source/app/service-providers/git/repository-service'
 
 function deferred<T> (): { promise: Promise<T>, resolve: (value: T) => void } {
   let resolve!: (value: T) => void
@@ -17,9 +18,12 @@ function deferred<T> (): { promise: Promise<T>, resolve: (value: T) => void } {
 }
 
 class FakeWindow extends EventEmitter {
+  private static sequence = 0
+  readonly id = ++FakeWindow.sequence
   readonly mainFrame = {}
   readonly sent: unknown[][] = []
   readonly webContents = {
+    id: this.id,
     mainFrame: this.mainFrame,
     send: (...args: unknown[]) => { this.sent.push(args) },
     setWindowOpenHandler: (handler: () => { action: string }) => { this.openHandler = handler },
@@ -48,6 +52,10 @@ class FakeService implements GitRepositoryService {
   onDiscover: (() => Promise<void>)|undefined
   stageAction: (() => Promise<void>)|undefined
   shutdownAction: (() => Promise<void>)|undefined
+  setupAction: ((signal: AbortSignal) => Promise<void>)|undefined
+  setups: string[] = []
+  branchChanges = 0
+  configChanges = 0
   constructor (readonly repository: GitRepository) {}
   async discover (): Promise<GitRepository> {
     this.discovers++
@@ -68,6 +76,17 @@ class FakeService implements GitRepositoryService {
     return { branch: 'main', head: null, upstream: null, ahead: 0, behind: 0, files: [], indexToken: 'b'.repeat(64) }
   }
   async remotes (): Promise<[]> { return [] }
+  async branches (): Promise<[]> { return [] }
+  async initialize (_directory: string, _branch: string, signal: AbortSignal): Promise<GitRepository> { this.setups.push('initialize'); await this.setupAction?.(signal); return this.repository }
+  async clone (_directory: string, _folder: string, _url: string, _branch: string|undefined, signal: AbortSignal): Promise<GitRepository> { this.setups.push('clone'); await this.setupAction?.(signal); return this.repository }
+  async createBranch (_id: string, _name: string, _token: string, guard: GitWorkingTreeGuard): Promise<void> {
+    await guard(this.repository, async () => { this.branchChanges++ }, new AbortController().signal)
+  }
+  async switchBranch (_id: string, _ref: string, _oid: string, _token: string, _name: string|undefined, guard: GitWorkingTreeGuard): Promise<void> {
+    await guard(this.repository, async () => { this.branchChanges++ }, new AbortController().signal)
+  }
+  async setUpstream (): Promise<void> { this.configChanges++ }
+  async setRemote (): Promise<void> { this.configChanges++ }
   async history (): Promise<{ commits: [], hasMore: false, revisionToken: string }> { return { commits: [], hasMore: false, revisionToken: 'd'.repeat(64) } }
   async diff (): Promise<string> { return 'file patch' }
   async commitDiff (): Promise<string> { return 'commit patch' }
@@ -98,6 +117,8 @@ describe('Git provider platform boundary', function () {
   let watchers: Array<{ watcher: EventEmitter, closed: boolean, paths: string[] }>
   let externals: string[]
   let openFiles: string[]
+  let barriers: number
+  let opened: unknown[]
 
   const settingsPath = (): string => path.join(directory, 'git-repositories.json')
   const service = (): FakeService => services[services.length - 1]
@@ -123,7 +144,11 @@ describe('Git provider platform boundary', function () {
     config: { get: () => ({ git: { enabled } }), on: configEvents.on.bind(configEvents), off: configEvents.off.bind(configEvents) },
     fsal: { on: fileEvents.on.bind(fileEvents), off: fileEvents.off.bind(fileEvents) },
     windows: { getMainWindowKey: (win: BrowserWindow) => win === main.asWindow() ? 'main' : undefined },
-    documents: { getOpenFilesForWorkspace: async () => openFiles, isModified: (file: string) => file.endsWith('dirty.md') },
+    documents: {
+      getOpenFilesForWorkspace: async () => openFiles, isModified: (file: string) => file.endsWith('dirty.md'),
+      withWorkingTreeTransition: async (_root: string, action: (signal: AbortSignal) => Promise<void>, signal: AbortSignal) => { barriers++; await action(signal) }
+    },
+    commands: { run: async (_command: string, roots: unknown) => { opened.push(roots) } },
     log: { warning: () => {}, error: () => {} }
   } as unknown as AppServiceContainer, runtime)
 
@@ -139,6 +164,8 @@ describe('Git provider platform boundary', function () {
     watchers = []
     externals = []
     openFiles = []
+    opened = []
+    barriers = 0
     createdOptions = undefined
     configEvents = new EventEmitter()
     fileEvents = new EventEmitter()
@@ -530,5 +557,109 @@ describe('Git provider platform boundary', function () {
     const result = await request({ command: 'stage', repositoryId: repository.id, paths: ['note.md'] })
     rejected(result, /Git operation failed/)
     assert.ok(!JSON.stringify(result).includes('secret'))
+  })
+
+  it('does not initialize or clone without both native selection and trust confirmation', async () => {
+    await start()
+    pick = { canceled: true, filePaths: [] }
+    ok(await request({ command: 'initialize', initialBranch: 'main' }))
+    assert.deepEqual(service().setups, [])
+    pick = { canceled: false, filePaths: [directory] }
+    confirm = 0
+    ok(await request({ command: 'clone', url: 'https://example.invalid/repo.git', folderName: 'notes' }))
+    assert.deepEqual(service().setups, [])
+    assert.equal(watchers.length, 0)
+    await assert.rejects(fs.access(settingsPath()))
+  })
+
+  it('persists/attaches explicitly initialized repositories and optionally opens their folder', async () => {
+    runtime.dialog.showMessageBox = (async () => ({ response: 1, checkboxChecked: true })) as GitProviderRuntime['dialog']['showMessageBox']
+    await start()
+    const repo = ok<GitRepository>(await request({ command: 'initialize', initialBranch: 'main' }))
+    assert.equal(repo.id, repository.id)
+    assert.deepEqual(service().setups, ['initialize'])
+    assert.deepEqual(JSON.parse(await fs.readFile(settingsPath(), 'utf8')).repositories, [repository])
+    assert.deepEqual(opened, [[repository.root]])
+    assert.equal(watchers.length, 1)
+  })
+
+  it('cancels setup before attachment without a repository ID and without a Git probe', async () => {
+    await start()
+    ok(await request({ command: 'availability' }))
+    const entered = deferred<void>()
+    service().setupAction = async signal => {
+      entered.resolve()
+      await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))
+      throw new GitError('setup cancelled; partial destination retained')
+    }
+    const pending = request({ command: 'clone', url: 'https://example.invalid/repo.git', folderName: 'notes' })
+    await entered.promise
+    const before = probes
+    ok(await request({ command: 'cancel-setup' }))
+    rejected(await pending, /cancelled/)
+    assert.equal(probes, before)
+    assert.equal(watchers.length, 0)
+    await assert.rejects(fs.access(settingsPath()))
+  })
+
+  it('does not let another authorized window cancel someone else’s setup', async () => {
+    await start(); await attach()
+    ok(await request({ command: 'open-history', repositoryId: repository.id }))
+    const entered = deferred<void>()
+    const gate = deferred<void>()
+    let activeSignal: AbortSignal|undefined
+    service().setupAction = async signal => { activeSignal = signal; entered.resolve(); await gate.promise }
+    const pending = request({ command: 'clone', url: 'https://example.invalid/repo.git', folderName: 'notes' })
+    await entered.promise
+    ok(await request({ command: 'cancel-setup' }, event(windows[2])))
+    assert.equal(activeSignal?.aborted, false)
+    gate.resolve()
+    ok(await pending)
+  })
+
+  it('aborts active setup on disable and never grants trust from its late result', async () => {
+    await start()
+    ok(await request({ command: 'availability' }))
+    const entered = deferred<void>()
+    const gate = deferred<void>()
+    let activeSignal: AbortSignal|undefined
+    service().setupAction = async signal => { activeSignal = signal; entered.resolve(); await gate.promise }
+    const pending = request({ command: 'initialize', initialBranch: 'main' })
+    await entered.promise
+    toggle(false)
+    assert.equal(activeSignal?.aborted, true)
+    gate.resolve()
+    rejected(await pending, /Enable Version Control|disabled|changed/)
+    assert.equal(watchers.length, 0)
+    await assert.rejects(fs.access(settingsPath()))
+  })
+
+  it('rejects stale native setup approval after disabling and re-enabling', async () => {
+    const entered = deferred<void>()
+    const choice = deferred<{ response: number, checkboxChecked: boolean }>()
+    runtime.dialog.showMessageBox = (async () => { entered.resolve(); return await choice.promise }) as GitProviderRuntime['dialog']['showMessageBox']
+    await start()
+    const pending = request({ command: 'initialize', initialBranch: 'main' })
+    await entered.promise
+    toggle(false); toggle(true)
+    choice.resolve({ response: 1, checkboxChecked: false })
+    rejected(await pending, /changed|disabled/)
+    assert.deepEqual(service().setups, [])
+  })
+
+  it('confirms branch operations and routes them through the document barrier', async () => {
+    await start(); await attach()
+    confirm = 0
+    const creating = { command: 'create-branch', repositoryId: repository.id, name: 'writing', indexToken: 'b'.repeat(64) }
+    ok(await request(creating))
+    assert.equal(barriers, 0)
+    confirm = 1
+    ok(await request(creating))
+    ok(await request({ command: 'switch-branch', repositoryId: repository.id, ref: 'refs/heads/main', oid: 'c'.repeat(40), indexToken: 'b'.repeat(64) }))
+    assert.equal(barriers, 2)
+    assert.equal(service().branchChanges, 2)
+    ok(await request({ command: 'set-remote', repositoryId: repository.id, name: 'origin', fetchUrl: 'https://example.invalid/repo.git' }))
+    assert.equal(service().configChanges, 1)
+    assert.equal(barriers, 2) // Local config does not change document contents.
   })
 })

@@ -23,10 +23,10 @@ Branch: `overhauled-git-integration`, created from freshly fetched
 
 ## Milestones (sequencing, not reduced scope)
 
-**Current position:** Foundation is complete. Inspection and Local authoring are
-partially implemented; their remaining UX/validation work is listed below.
-The document/autosave safety barrier for repository operations is implemented;
-init/clone, branch/remote editing and remote Git operations are not implemented.
+**Current position:** Foundation and Repository operations are implemented, including
+init/clone, branch/remote editing and document/autosave coordination. Inspection
+and Local authoring still have the UX/validation work listed below. Remote workflows
+(fetch/pull/push/sync and conflict lifecycle) are not implemented yet.
 Hardening is in progress. A committed checkpoint is not necessarily a completed milestone.
 Checked subitems mean implemented/tested as described, not platform release approval.
 
@@ -49,12 +49,14 @@ Checked subitems mean implemented/tested as described, not platform release appr
     bypassing hooks or signing.
   - [ ] Guided/actionable identity and signing diagnostics beyond Git's error text.
   - [ ] Real multi-window/editor validation of the local-authoring workflow.
-- [ ] Repository operations: init/clone, remote configuration, branch operations,
+- [x] Repository operations: init/clone, remote configuration, branch operations,
   cross-window document/autosave barrier.
   - [x] Cross-window document/autosave safety barrier, with headless integration
     and real CodeMirror synchronization tests (real GUI validation still pending).
-  - [ ] Initialize/clone, remote editing, branch creation/switching and upstream setup.
-    **Next functional checkpoint:** repository setup/branch services and UI, using the barrier.
+  - [x] Initialize/clone with native trust/destination selection and optional folder opening.
+  - [x] Remote fetch/push URL editing, local/remote branch lists, guarded branch
+    creation/switching and upstream configuration. Advanced inherited/multi-URL
+    remote editing remains external; real GUI/platform approval is under Hardening.
 - [ ] Remote workflows: fetch/pull/push/sync, upstream selection, configured pull
   policy, conflict lifecycle and guided authentication.
   - [x] Introductory SSH/HTTPS authentication help (not the complete guided setup).
@@ -63,6 +65,7 @@ Checked subitems mean implemented/tested as described, not platform release appr
 - [ ] Hardening: accessibility, translations, performance, tests and packaging.
   - [x] Automated runner/service/store/provider tests and main/renderer build smoke checks.
   - [x] Document-safety tests, including a real disposable Git checkout and two simulated windows.
+  - [x] Repository-operation tests, including local bare-remote clone and guarded branch switching.
   - [ ] Remote integration tests as those features are implemented.
   - [ ] Accessibility, translation completion, performance and real GUI/platform/package checks.
 
@@ -73,9 +76,10 @@ Checked subitems mean implemented/tested as described, not platform release appr
 | `ff046f351` | Optional Git foundation, basic inspection and local commits | Foundation; partial Inspection and Local authoring |
 | `377541b7d` | Provider authorization/lifecycle safety and regression tests | Foundation/Hardening support |
 | `65165784b` | History-pagination consistency and regression tests | Inspection/Hardening support |
-| Commit containing the document-safety checkpoint below | Cross-window document/autosave barrier | Repository operations/Hardening support |
+| `9be6282a1` | Cross-window document/autosave barrier | Repository operations/Hardening support |
+| Commit containing the repository-operations checkpoint below | Setup, remotes, branches and upstreams | Repository operations |
 
-Latest recorded full-suite result: **521 passed**. This does not replace the
+Latest recorded full-suite result: **550 passed**. This does not replace the
 outstanding real GUI/platform validation. See checkpoint sections below for the
 commands and validation performed at each stage.
 
@@ -86,7 +90,8 @@ The document manager now provides `withWorkingTreeTransition()` to coordinate
 suspend autosave, block new edits, explicitly reload surviving files and close
 deleted/renamed-away paths, and release guards in failure paths. Failed reloads
 remain read-only instead of being permitted to overwrite the new working tree.
-Checkout/pull/merge/rebase/abort are still unexposed. Future Git-provider operations
+Branch switching now uses this barrier inside the repository queue. Pull/merge/
+rebase/abort are still unexposed. Future Git-provider operations
 must acquire their repository queue, call this main-only barrier, and revalidate
 Git's working-tree/index state **inside** its operation callback before mutation.
 Do not invoke it from an application-command/document-provider request, which
@@ -145,6 +150,10 @@ milestone should have its own commit so it can be reverted independently.
 - `source/pinia/git.ts`: renderer store and typed requests.
 - `source/win-main/sidebar/VersionControlTab.vue`: setup/status/stage/commit UI.
 - `source/common/vue/git/GitSetup.vue`: setup controls/authentication introduction.
+- `source/common/vue/git/RepositoryControls.vue`: branch creation/switching,
+  upstream selection, and explicit remote fetch/push URL configuration.
+- `git/repository-setup.ts`, `git/input-validation.ts`: exclusive setup reservations,
+  protocol/path/ref input boundaries, and failure/partial-destination handling.
 - `source/win-git/`: separate read-only history/diff renderer, registered in Forge.
 - `source/common/util/git-graph.ts`: graph layout; pages append before relayout.
 - `source/app/service-providers/documents/document-manager.ts`: document authority,
@@ -169,10 +178,11 @@ milestone should have its own commit so it can be reverted independently.
    working-tree-changing Git operation must be wired through it. Saved versions
    are now marked only after successful I/O; saves are serialized and explicitly
    drained, and buffer identities fence old editor messages after reconciliation.
-3. Add initialize/clone, remote fetch/push URL editing, branch lists/create/switch,
-   tracking/upstream selection. Use explicit native confirmation for new repository
-   operations, constrain clone protocols, never clobber a destination, and report
-   partial clone state without blindly deleting it. Add local-bare-remote tests.
+3. Repository operations are implemented (checkpoint below): init/clone, explicit
+   remote fetch/push URL editing, branch lists/create/switch and existing upstream
+   selection. Real GUI/packaged-platform validation remains; complex inherited or
+   multiple-URL configurations deliberately require an external client. Remote
+   removal/branch deletion and creation from arbitrary revisions are not exposed.
 4. Fetch/pull/push/sync and publish-branch workflow. Respect configured pull policy;
    prompt merge/rebase on divergence without configuration; recommend merge. Sync
    pulls then pushes only after successful integration, with step-level progress.
@@ -303,3 +313,51 @@ and remove them afterward. No user repositories/remotes are used as test fixture
   callers must revalidate Git state inside this barrier and preserve repository
   queue/dirty-index safety checks. Tests never mutate this checkout's working tree
   or contact user remotes as fixtures.
+
+## Repository-operations checkpoint (2026-11-29)
+
+- Previous checkpoint: `9be6282a1` — document/autosave safety barrier. Repository
+  operations are now implemented; Remote workflows are the next milestone.
+- Added Initialize/Clone forms, native destination and trust confirmations, an
+  optional Open Folder checkbox, per-window setup cancellation without requiring
+  a repository ID, and automatic selection of a successfully attached repository.
+  Global disable/shutdown aborts active setup; stale native approvals cannot grant
+  trust. Native Cancel is not reported as a successful mutation.
+- Initialization preserves existing files, rejects existing/containing/bare
+  repositories, and exclusively reserves `.git` rather than reinitializing it.
+  Clone supports HTTPS/SSH and absolute local paths, optional branch selection,
+  and a new folder in a chosen parent. Existing destinations (even empty ones)
+  are refused. Failures report partial state without removing unfamiliar files.
+  Cloning disables submodule initialization and arbitrary remote-helper protocols,
+  including URL rewrites to disallowed helpers. Nothing runs on the network by
+  default; cloning is an explicit source-contacting action.
+- Added local/remote-tracking branch lists, checked-out indicators, create-and-
+  switch from HEAD, explicit tracking-branch creation, and upstream set/unset.
+  Branch changes acquire the shared repository queue and document barrier, then
+  revalidate repository identity, HEAD/index token, target OID and clean status.
+  Dirty staged/unstaged/untracked files and ongoing operations stop switching.
+  Git also refuses ignored-file overwrites and worktree collisions; no force,
+  implicit stash/discard, or recursive submodule checkout is used. Detached HEAD
+  has an explicit retention warning and can be preserved by creating a branch.
+- Added explicit local fetch/push URL configuration with stale-configuration
+  tokens, credential redaction (including SSH), push-override reset, and native
+  confirmation. Displayed redacted URLs are never written back as credentials.
+  Multiple-URL or inherited/global/include configurations are preserved for an
+  external client. Configuration changes can partially complete if Git fails;
+  the renderer always refreshes actual state, rather than claiming rollback.
+- Added **29 tests**: 19 repository setup/branch/configuration tests, 7 provider
+  lifecycle/confirmation/cancellation tests and 3 store tests. Fixtures isolate
+  HOME/config and Git discovery under `.yarn/git-operations-test-*`; local bare
+  remotes stand in for hosting services. Updated the document-manager checkout
+  test to exercise the actual branch service through the actual document barrier
+  with two simulated windows, including unchanged-mtime and stale-buffer fencing.
+- Validation: full suite **550 passed** using workspace-local TMPDIR; type check
+  (`vue-tsc --noEmit`) and focused Git source/UI lint passed. Main/history renderer
+  and main-process Webpack API smoke builds passed; the main build retains the
+  previously documented optional shescape/lregexp dependency warning. Output is
+  confined to ignored `.yarn/git-*-smoke/` folders. `git diff --check` passed.
+- Real Electron GUI/native-dialog flows, platform packaging and Windows/macOS
+  SSH/credential-manager behavior are still unvalidated. The existing minimum
+  Git 2.31 requirement remains; this environment does not validate every older
+  supported Git build. Fetch/pull/push/sync, publish-branch, conflict continue/abort,
+  full authentication guidance, richer inspection UX and release hardening remain.

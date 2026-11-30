@@ -21,7 +21,7 @@ export interface GitOutput {
 /** Never include an unredacted command line, environment, or document in errors. */
 export function redactGitOutput (text: string): string {
   return text
-    .replace(/(https?:\/\/)[^\s/@]+@/gi, '$1[redacted]@')
+    .replace(/((?:https?|ssh):\/\/)[^\s/@]+@/gi, '$1[redacted]@')
     .replace(/([?&](?:access_token|token|password)=)[^\s&]+/gi, '$1[redacted]')
     .replace(/\b(?:github_pat_|gh[pousr]_)[a-zA-Z0-9_]+/g, '[redacted]')
     // Terminal escape sequences are not useful in GUI error messages.
