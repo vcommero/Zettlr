@@ -3,9 +3,9 @@ import { promises as fs } from 'fs'
 import path from 'path'
 import type { GitRepository, GitStatus, GitWorkflow, GitPullPolicy, GitTransferRequest, GitTransferPreview, GitTransferResult, GitTransferStep } from '@dts/common/git'
 import { GitError, redactGitOutput, type GitRunner } from './git-runner'
-import { validateBranchName, validateRemoteName, validateRemoteUrl } from './input-validation'
+import { validateBranchName, validateRemoteName, validateRemoteUrl, validateOid } from './input-validation'
 import type { GitWorkingTreeGuard } from './repository-service'
-import { requireOrdinaryIndex } from './working-tree-safety'
+import { requireOrdinaryIndex, gitPathsOverlap } from './working-tree-safety'
 import { operationMetadata, operationFingerprint } from './operation-state'
 
 export interface GitTransferHooks {
@@ -134,8 +134,7 @@ export class GitRemoteWorkflow {
 
   private async protectIgnored (repo: GitRepository, head: string, incoming: string, rebase: boolean, signal: AbortSignal): Promise<void> {
     const ignored = await this.runner.run([ 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z' ], { cwd: repo.root, signal })
-    const normalized = (file: string): string => file.normalize('NFC').toLowerCase()
-    const paths = ignored.stdout.toString('utf8').split('\0').filter(Boolean).map(file => normalized(file.replace(/\/$/, '')))
+    const paths = ignored.stdout.toString('utf8').split('\0').filter(Boolean)
     if (paths.length === 0) {
       return
     }
@@ -146,8 +145,8 @@ export class GitRemoteWorkflow {
       touched = Buffer.concat([ touched, commits.stdout ])
     }
     // Preserve literal leading newlines too: log separators are ambiguous here.
-    const targets = touched.toString('utf8').split('\0').flatMap(file => [ file, file.replace(/^\n/, '') ]).filter(Boolean).map(normalized)
-    if (paths.some(file => targets.some(target => target === file || target.startsWith(`${file}/`) || file.startsWith(`${target}/`)))) {
+    const targets = touched.toString('utf8').split('\0').flatMap(file => [ file, file.replace(/^\n/, '') ]).filter(Boolean)
+    if (gitPathsOverlap(paths, targets)) {
       throw new GitError('Incoming/replayed files may overwrite ignored files. Move those ignored files safely before pulling; nothing was discarded.')
     }
   }
@@ -270,13 +269,19 @@ export class GitRemoteWorkflow {
         if (status.files.some(file => file.index === '?' || file.worktree === '?')) {throw new GitError('Move untracked files safely before aborting. Git abort can replace files; nothing was discarded.')}
         if (!await confirmAbort()) {throw new GitError('Abort cancelled. The unfinished operation and resolution edits were retained.')}
       }
-      // Rebase continuation and abort may write arbitrary paths from later commits.
-      // Fail closed for ignored files instead of guessing about overwrite safety.
+      // Bound overwrite checks to Git's reviewed recovery targets and replayed commits.
       if (state.operation === 'rebase' || action === 'abort') {
-        const ignored = await this.runner.run([ 'ls-files', '--others', '--ignored', '--exclude-standard', '-z' ], { cwd: repo.root, signal })
-        if (ignored.stdout.length > 0) {throw new GitError('Move ignored files safely or recover in an external Git client before this operation. Zettlr will not risk overwriting them.')}
+        const directory = metadata.has('rebase-merge/orig-head') ? 'rebase-merge' : 'rebase-apply'
+        const original = (state.operation === 'rebase' ? metadata.get(`${directory}/orig-head`) : metadata.get('ORIG_HEAD'))?.trim()
+        const target = action === 'abort' ? original : metadata.get(`${directory}/onto`)?.trim()
+        validateOid(original); validateOid(target)
+        await this.protectIgnored(repo, original, target, state.operation === 'rebase' && action === 'continue', signal)
       }
-      if ((await this.state(repo, signal)).token !== token) {throw new GitError('Operation changed during recovery preparation. Refresh and review.')}
+      const ready = await this.status(repo, signal)
+      if ((await this.state(repo, signal, ready)).token !== token) {throw new GitError('Operation changed during recovery preparation. Refresh and review.')}
+      if (action === 'continue' ? ready.files.some(file => file.conflict || file.worktree !== '.') : ready.files.some(file => file.index === '?' || file.worktree === '?')) {
+        throw new GitError('Working files changed during recovery preparation. Resolve unstaged/untracked files and review again; nothing was discarded.')
+      }
       await this.runner.run(state.operation === 'merge'
         ? action === 'continue' ? [ 'commit', '--no-edit' ] : [ 'merge', '--abort' ]
         : [ '-c', 'rebase.updateRefs=false', '-c', 'submodule.recurse=false', 'rebase', action === 'continue' ? '--continue' : '--abort' ],

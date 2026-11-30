@@ -5279,3 +5279,1208 @@ msgstr ""
 #: source/win-preferences/schema/zettelkasten.ts:98
 msgid "Path to folder"
 msgstr "Path to folder"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "A local branch and commit are required to push."
+msgstr "A local branch and commit are required to push."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Abort and discard resolution edits"
+msgstr "Abort and discard resolution edits"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Abort cancelled. The unfinished operation and resolution edits were retained."
+msgstr "Abort cancelled. The unfinished operation and resolution edits were retained."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Abort may discard all conflict-resolution edits, including files just saved by the editor barrier. Git may not restore changes made before an externally started operation. Copy anything you want to keep first. Nothing will be published."
+msgstr "Abort may discard all conflict-resolution edits, including files just saved by the editor barrier. Git may not restore changes made before an externally started operation. Copy anything you want to keep first. Nothing will be published."
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Abort Merge / Rebase…"
+msgstr "Abort Merge / Rebase…"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Abort unfinished Git operation?"
+msgstr "Abort unfinished Git operation?"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Add remote"
+msgstr "Add remote"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Advanced branch mergeOptions require an external Git client."
+msgstr "Advanced branch mergeOptions require an external Git client."
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Advanced/interactive — use an explicit override or external client"
+msgstr "Advanced/interactive — use an explicit override or external client"
+
+#: source/common/vue/git/GitDiffView.vue
+msgid "After"
+msgstr "After"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "After a successful push, set this branch’s upstream to the selected remote branch."
+msgstr "After a successful push, set this branch’s upstream to the selected remote branch."
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "After push, set this branch’s upstream to the selected destination"
+msgstr "After push, set this branch’s upstream to the selected destination"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "An interrupted git am operation requires an external Git client."
+msgstr "An interrupted git am operation requires an external Git client."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "An ongoing Git operation blocks integration."
+msgstr "An ongoing Git operation blocks integration."
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "An unfinished Git operation is present. Resolve and stage conflict files, then Continue, or Abort to discard resolution edits. Advanced operations require an external Git client. Transfers and normal commits are blocked until it is complete."
+msgstr "An unfinished Git operation is present. Resolve and stage conflict files, then Continue, or Abort to discard resolution edits. Advanced operations require an external Git client. Transfers and normal commits are blocked until it is complete."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Ask on unconfigured divergence"
+msgstr "Ask on unconfigured divergence"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Attach an existing Git repository"
+msgstr "Attach an existing Git repository"
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Attach Repository…"
+msgstr "Attach Repository…"
+
+#: source/win-git/App.vue
+msgid "Base commit (full ID)"
+msgstr "Base commit (full ID)"
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Based on the latest fetch, not live remote state."
+msgstr "Based on the latest fetch, not live remote state."
+
+#: source/common/vue/git/GitDiffView.vue
+msgid "Before"
+msgstr "Before"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Branch"
+msgstr "Branch"
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Branch (optional)"
+msgstr "Branch (optional)"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Branch and remote controls"
+msgstr "Branch and remote controls"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Branch switching requires a clean repository after saving editor buffers. No automatic stash, discard, fetch or push."
+msgstr "Branch switching requires a clean repository after saving editor buffers. No automatic stash, discard, fetch or push."
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Branches and repository settings"
+msgstr "Branches and repository settings"
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Cancel operation"
+msgstr "Cancel operation"
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Cancel setup"
+msgstr "Cancel setup"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Change local remote configuration only. Blank unchanged fields are preserved; clearing a push override uses the fetch URL. No fetch or push runs now."
+msgstr "Change local remote configuration only. Blank unchanged fields are preserved; clearing a push override uses the fetch URL. No fetch or push runs now."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Change local upstream configuration only. No network operation runs now."
+msgstr "Change local upstream configuration only. No network operation runs now."
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Changes"
+msgstr "Changes"
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Check Again"
+msgstr "Check Again"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Check local configuration (offline)"
+msgstr "Check local configuration (offline)"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "checked out"
+msgstr "checked out"
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Checking for Git…"
+msgstr "Checking for Git…"
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Choose an existing folder to initialize, or a parent folder for a new clone. Setup refuses existing repositories and existing clone destinations. HTTPS/SSH and absolute local paths are supported; submodules are not initialized."
+msgstr "Choose an existing folder to initialize, or a parent folder for a new clone. Setup refuses existing repositories and existing clone destinations. HTTPS/SSH and absolute local paths are supported; submodules are not initialized."
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Clone Repository…"
+msgstr "Clone Repository…"
+
+#: source/win-git/App.vue
+msgid "Commit diff"
+msgstr "Commit diff"
+
+#: source/common/vue/git/GitAuthentication.vue
+#, javascript-format
+msgid "Commit email configured: %s"
+msgstr "Commit email configured: %s"
+
+#: source/win-git/App.vue
+msgid "Commit history"
+msgstr "Commit history"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Commit identity is not login. Configure user.name and user.email with Git (globally or in this repository). Signing additionally requires a configured signing tool/key and a working passphrase agent; Zettlr never disables signing to make a commit succeed."
+msgstr "Commit identity is not login. Configure user.name and user.email with Git (globally or in this repository). Signing additionally requires a configured signing tool/key and a working passphrase agent; Zettlr never disables signing to make a commit succeed."
+
+#: source/win-main/sidebar/VersionControlTab.vue
+#, javascript-format
+msgid "Commit includes all %s staged files across the whole repository, including files on other pages. Review them before committing."
+msgstr "Commit includes all %s staged files across the whole repository, including files on other pages. Review them before committing."
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Commit message"
+msgstr "Commit message"
+
+#: source/common/vue/git/GitAuthentication.vue
+#, javascript-format
+msgid "Commit name configured: %s"
+msgstr "Commit name configured: %s"
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Commit or otherwise resolve all staged, unstaged and untracked changes before switching branches. Nothing was stashed or discarded."
+msgstr "Commit or otherwise resolve all staged, unstaged and untracked changes before switching branches. Nothing was stashed or discarded."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Commit or otherwise resolve staged, unstaged and untracked changes before pulling. Nothing was stashed or discarded."
+msgstr "Commit or otherwise resolve staged, unstaged and untracked changes before pulling. Nothing was stashed or discarded."
+
+#: source/common/vue/git/GitAuthentication.vue
+#, javascript-format
+msgid "Commit signing enabled: %s"
+msgstr "Commit signing enabled: %s"
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Commit Staged Changes"
+msgstr "Commit Staged Changes"
+
+#: source/win-git/App.vue
+msgid "Compare commit (full ID)"
+msgstr "Compare commit (full ID)"
+
+#: source/win-git/App.vue
+msgid "Compare Commits"
+msgstr "Compare Commits"
+
+#: source/common/vue/git/RemoteControls.vue
+#, javascript-format
+msgid "Completed steps: %s"
+msgstr "Completed steps: %s"
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Configure Git Path…"
+msgstr "Configure Git Path…"
+
+#: source/common/vue/git/RemoteControls.vue
+#, javascript-format
+msgid "Configured policy: %s"
+msgstr "Configured policy: %s"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Confirm Git transfer"
+msgstr "Confirm Git transfer"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Confirm repository change"
+msgstr "Confirm repository change"
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Conflicts"
+msgstr "Conflicts"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Connection method"
+msgstr "Connection method"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Continue"
+msgstr "Continue"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Continue Merge / Rebase"
+msgstr "Continue Merge / Rebase"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Continue never resumes Sync or pushes automatically. Resolve conflicts in the editor and stage only your intended resolutions."
+msgstr "Continue never resumes Sync or pushes automatically. Resolve conflicts in the editor and stage only your intended resolutions."
+
+#: source/app/service-providers/git/git-runner.ts
+msgid "Could not start Git. Check the executable path and permissions."
+msgstr "Could not start Git. Check the executable path and permissions."
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Create and Switch…"
+msgstr "Create and Switch…"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Create or select an SSH key outside Zettlr. Keep the private key private; register only its public key in your GitHub account."
+msgstr "Create or select an SSH key outside Zettlr. Keep the private key private; register only its public key in your GitHub account."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Create the first commit before creating another branch."
+msgstr "Create the first commit before creating another branch."
+
+#: source/common/vue/git/GitAuthentication.vue
+#, javascript-format
+msgid "Default HTTPS credential helper configured: %s"
+msgstr "Default HTTPS credential helper configured: %s"
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Detached HEAD"
+msgstr "Detached HEAD"
+
+#: source/common/vue/git/GitDiffView.vue
+msgid "Diff layout"
+msgstr "Diff layout"
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Disable for Repository"
+msgstr "Disable for Repository"
+
+#: source/win-git/App.vue source/win-main/sidebar/VersionControlTab.vue
+msgid "Dismiss"
+msgstr "Dismiss"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Editor coordination did not complete integration."
+msgstr "Editor coordination did not complete integration."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Enable only repositories you trust. Git operations may run hooks, filters, signing programs, and credential helpers configured by this repository. Status and commits cover the entire repository, not only the opened folder. Nothing is published automatically."
+msgstr "Enable only repositories you trust. Git operations may run hooks, filters, signing programs, and credential helpers configured by this repository. Status and commits cover the entire repository, not only the opened folder. Nothing is published automatically."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Enable Version Control for this repository?"
+msgstr "Enable Version Control for this repository?"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Enable Version Control in preferences first."
+msgstr "Enable Version Control in preferences first."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Enter a commit message (up to 65536 characters)."
+msgstr "Enter a commit message (up to 65536 characters)."
+
+#: source/app/service-providers/git/repository-service.ts source/app/service-providers/git/validate-request.ts
+msgid "Enter a fetch or push URL to change."
+msgstr "Enter a fetch or push URL to change."
+
+#: source/app/service-providers/git/validate-request.ts
+msgid "Enter a local name for the tracking branch."
+msgstr "Enter a local name for the tracking branch."
+
+#: source/app/service-providers/git/input-validation.ts
+msgid "Enter a new folder name without path separators or reserved characters."
+msgstr "Enter a new folder name without path separators or reserved characters."
+
+#: source/app/service-providers/git/input-validation.ts
+msgid "Enter a valid Git branch name, not an option or revision expression."
+msgstr "Enter a valid Git branch name, not an option or revision expression."
+
+#: source/app/service-providers/git/input-validation.ts
+msgid "Enter an HTTPS/SSH URL or an absolute local repository path, without control characters or credentials."
+msgstr "Enter an HTTPS/SSH URL or an absolute local repository path, without control characters or credentials."
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Existing URLs are displayed separately and are never copied from redacted text into configuration. Multiple-URL remotes must be edited in an external Git client."
+msgstr "Existing URLs are displayed separately and are never copied from redacted text into configuration. Multiple-URL remotes must be edited in an external Git client."
+
+#: source/common/vue/git/GitAuthentication.vue
+#, javascript-format
+msgid "Explicit signing key configured: %s"
+msgstr "Explicit signing key configured: %s"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Fast-forward only"
+msgstr "Fast-forward only"
+
+#: source/common/vue/git/RemoteControls.vue source/win-main/sidebar/VersionControlTab.vue
+msgid "Fetch"
+msgstr "Fetch"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Fetch / Pull / Push / Sync"
+msgstr "Fetch / Pull / Push / Sync"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Fetch URL (blank leaves existing URL unchanged)"
+msgstr "Fetch URL (blank leaves existing URL unchanged)"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Fetch…"
+msgstr "Fetch…"
+
+#: source/win-git/App.vue
+msgid "File history (repository-relative path on current branch; blank for all branches)"
+msgstr "File history (repository-relative path on current branch; blank for all branches)"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Finish or abort the ongoing Git operation in an external client before starting another transfer."
+msgstr "Finish or abort the ongoing Git operation in an external client before starting another transfer."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Finish or abort the ongoing merge/rebase/cherry-pick/bisect in an external Git client before changing branches."
+msgstr "Finish or abort the ongoing merge/rebase/cherry-pick/bisect in an external Git client before changing branches."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Finish or abort the ongoing merge/rebase/cherry-pick/bisect in an external Git client before committing here."
+msgstr "Finish or abort the ongoing merge/rebase/cherry-pick/bisect in an external Git client before committing here."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Finish or cancel the current setup first."
+msgstr "Finish or cancel the current setup first."
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "For logout or an expired account, remove or update the entry in your credential manager, then test again. Zettlr has no separate GitHub session or stored token to clear."
+msgstr "For logout or an expired account, remove or update the entry in your credential manager, then test again. Zettlr has no separate GitHub session or stored token to clear."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Git ancestry metadata is too large to inspect."
+msgstr "Git ancestry metadata is too large to inspect."
+
+#: source/app/service-providers/git/repository-setup.ts
+msgid "Git could not safely inspect the destination. Resolve repository ownership/configuration errors in an external Git client first."
+msgstr "Git could not safely inspect the destination. Resolve repository ownership/configuration errors in an external Git client first."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Git history changed. Refresh history before loading more."
+msgstr "Git history changed. Refresh history before loading more."
+
+#: source/app/service-providers/git/operation-coordinator.ts
+msgid "Git integration has been disabled."
+msgstr "Git integration has been disabled."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Git integration was disabled."
+msgstr "Git integration was disabled."
+
+#: source/app/service-providers/git/repository-setup.ts
+msgid "Git metadata appeared during setup. Nothing was reinitialized; inspect the folder and attach it if appropriate."
+msgstr "Git metadata appeared during setup. Nothing was reinitialized; inspect the folder and attach it if appropriate."
+
+#: source/app/service-providers/git/git-runner.ts source/app/service-providers/git/operation-coordinator.ts
+msgid "Git operation cancelled. Refresh repository state before retrying."
+msgstr "Git operation cancelled. Refresh repository state before retrying."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Git operation failed. Check repository access and refresh before retrying."
+msgstr "Git operation failed. Check repository access and refresh before retrying."
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Git operation in progress…"
+msgstr "Git operation in progress…"
+
+#: source/app/service-providers/git/operation-state.ts
+msgid "Git operation metadata is too large. Use an external Git client."
+msgstr "Git operation metadata is too large. Use an external Git client."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Git requests must originate from a Zettlr main or Version Control window."
+msgstr "Git requests must originate from a Zettlr main or Version Control window."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Git settings changed or integration was disabled. Please try again."
+msgstr "Git settings changed or integration was disabled. Please try again."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Git settings changed. Please attach the repository again."
+msgstr "Git settings changed. Please attach the repository again."
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Git setup"
+msgstr "Git setup"
+
+#: source/common/vue/git/GitSetup.vue
+#, javascript-format
+msgid "Git version: %s"
+msgstr "Git version: %s"
+
+#: source/app/service-providers/git/git-runner.ts
+msgid "Git was not found. Install Git or configure its executable path, then check again."
+msgstr "Git was not found. Install Git or configure its executable path, then check again."
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "GitHub, identity and authentication setup"
+msgstr "GitHub, identity and authentication setup"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "HEAD is detached. Create a branch before switching away to retain unreferenced commits."
+msgstr "HEAD is detached. Create a branch before switching away to retain unreferenced commits."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "HEAD or staged changes changed. Refresh and review before switching branches."
+msgstr "HEAD or staged changes changed. Refresh and review before switching branches."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "HEAD, index or configuration changed while preparing editors. Fetch may have completed; refresh and review before retrying."
+msgstr "HEAD, index or configuration changed while preparing editors. Fetch may have completed; refresh and review before retrying."
+
+#: source/common/vue/git/GitDiffView.vue
+msgid "Highlight changed words"
+msgstr "Highlight changed words"
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "History and Diffs…"
+msgstr "History and Diffs…"
+
+#: source/win-git/App.vue
+msgid "History view is limited to 2,000 loaded commits. Filter by file or use an external client for older history."
+msgstr "History view is limited to 2,000 loaded commits. Filter by file or use an external client for older history."
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Identity setup guide"
+msgstr "Identity setup guide"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Incoming/replayed files may overwrite ignored files. Move those ignored files safely before pulling; nothing was discarded."
+msgstr "Incoming/replayed files may overwrite ignored files. Move those ignored files safely before pulling; nothing was discarded."
+
+#: source/app/service-providers/git/parsers.ts
+msgid "Incomplete Git rename record."
+msgstr "Incomplete Git rename record."
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Index / working tree"
+msgstr "Index / working tree"
+
+#: source/win-git/App.vue source/win-main/sidebar/VersionControlTab.vue
+msgid "Index versus HEAD"
+msgstr "Index versus HEAD"
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Initial branch"
+msgstr "Initial branch"
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Initialize or clone a repository"
+msgstr "Initialize or clone a repository"
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Initialize Repository…"
+msgstr "Initialize Repository…"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Install a credential manager supported by your operating system, such as Git Credential Manager. Configure Git to use it outside Zettlr."
+msgstr "Install a credential manager supported by your operating system, such as Git Credential Manager. Configure Git to use it outside Zettlr."
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Installation Help"
+msgstr "Installation Help"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Integration / editor reload"
+msgstr "Integration / editor reload"
+
+#: source/app/service-providers/git/input-validation.ts
+msgid "Invalid branch revision. Refresh and try again."
+msgstr "Invalid branch revision. Refresh and try again."
+
+#: source/app/service-providers/git/repository-service.ts source/app/service-providers/git/validate-request.ts
+msgid "Invalid commit ID."
+msgstr "Invalid commit ID."
+
+#: source/app/service-providers/git/validate-request.ts
+msgid "Invalid commit request."
+msgstr "Invalid commit request."
+
+#: source/app/service-providers/git/validate-request.ts
+msgid "Invalid comparison target."
+msgstr "Invalid comparison target."
+
+#: source/app/service-providers/git/input-validation.ts
+msgid "Invalid configuration/state token. Refresh and try again."
+msgstr "Invalid configuration/state token. Refresh and try again."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Invalid Git ancestry metadata."
+msgstr "Invalid Git ancestry metadata."
+
+#: source/app/service-providers/git/validate-request.ts
+msgid "Invalid Git command."
+msgstr "Invalid Git command."
+
+#: source/app/service-providers/git/parsers.ts
+msgid "Invalid Git history record."
+msgstr "Invalid Git history record."
+
+#: source/app/service-providers/git/validate-request.ts
+msgid "Invalid Git request."
+msgstr "Invalid Git request."
+
+#: source/app/service-providers/git/parsers.ts
+msgid "Invalid Git status record."
+msgstr "Invalid Git status record."
+
+#: source/app/service-providers/git/repository-service.ts source/app/service-providers/git/validate-request.ts
+msgid "Invalid history offset."
+msgstr "Invalid history offset."
+
+#: source/app/service-providers/git/repository-service.ts source/app/service-providers/git/validate-request.ts
+msgid "Invalid history revision token. Refresh history before loading more."
+msgstr "Invalid history revision token. Refresh history before loading more."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Invalid history revision."
+msgstr "Invalid history revision."
+
+#: source/app/service-providers/git/validate-request.ts
+msgid "Invalid publish request."
+msgstr "Invalid publish request."
+
+#: source/app/service-providers/git/validate-request.ts
+msgid "Invalid pull policy."
+msgstr "Invalid pull policy."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Invalid remote revision."
+msgstr "Invalid remote revision."
+
+#: source/app/service-providers/git/validate-request.ts
+msgid "Invalid repository ID."
+msgstr "Invalid repository ID."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Invalid repository-relative path."
+msgstr "Invalid repository-relative path."
+
+#: source/app/service-providers/git/validate-request.ts
+msgid "Invalid setup guide."
+msgstr "Invalid setup guide."
+
+#: source/common/vue/git/GitDiffView.vue
+msgid "Left: before / removed (−). Right: after / added (+). Source only, read-only. Unchanged word edges are not highlighted."
+msgstr "Left: before / removed (−). Right: after / added (+). Source only, read-only. Unchanged word edges are not highlighted."
+
+#: source/win-git/App.vue
+msgid "Load More"
+msgstr "Load More"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Local"
+msgstr "Local"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Local and remote histories have diverged"
+msgstr "Local and remote histories have diverged"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Merge"
+msgstr "Merge"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Merge (recommended)"
+msgstr "Merge (recommended)"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Move ignored files safely or recover in an external Git client before this operation. Zettlr will not risk overwriting them."
+msgstr "Move ignored files safely or recover in an external Git client before this operation. Zettlr will not risk overwriting them."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Move untracked files safely before aborting. Git abort can replace files; nothing was discarded."
+msgstr "Move untracked files safely before aborting. Git abort can replace files; nothing was discarded."
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "New branch from current HEAD"
+msgstr "New branch from current HEAD"
+
+#: source/common/vue/git/GitSetup.vue
+msgid "New folder name"
+msgstr "New folder name"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "New local tracking branch name"
+msgstr "New local tracking branch name"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "New remote name"
+msgstr "New remote name"
+
+#: source/win-git/App.vue source/win-main/sidebar/VersionControlTab.vue
+msgid "Next files"
+msgstr "Next files"
+
+#: source/win-git/App.vue
+msgid "No commits to display."
+msgstr "No commits to display."
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "No commits yet"
+msgstr "No commits yet"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "No network access runs until you request a test, clone or transfer. Zettlr stores no tokens, passwords or private keys. Failed tests can also mean incorrect URLs, missing permissions, proxy/network problems or organization SSO restrictions."
+msgstr "No network access runs until you request a test, clone or transfer. Zettlr stores no tokens, passwords or private keys. Failed tests can also mean incorrect URLs, missing permissions, proxy/network problems or organization SSO restrictions."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "No pull policy is configured. Choose for this operation only: merge preserves both histories; rebase replays local commits and changes their IDs. Conflicts stop Sync before publication. Git configuration will not be changed."
+msgstr "No pull policy is configured. Choose for this operation only: merge preserves both histories; rebase replays local commits and changes their IDs. Conflicts stop Sync before publication. Git configuration will not be changed."
+
+#: source/win-git/App.vue source/win-main/sidebar/VersionControlTab.vue
+msgid "No text differences."
+msgstr "No text differences."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "No upstream"
+msgstr "No upstream"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Not configured"
+msgstr "Not configured"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Only an unfinished merge or rebase can be continued or aborted here."
+msgstr "Only an unfinished merge or rebase can be continued or aborted here."
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Open official setup guide"
+msgstr "Open official setup guide"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Open the resulting folder in Zettlr"
+msgstr "Open the resulting folder in Zettlr"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Operation changed during recovery preparation. Refresh and review."
+msgstr "Operation changed during recovery preparation. Refresh and review."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Operation, HEAD, index or configuration changed. Refresh and review before recovery."
+msgstr "Operation, HEAD, index or configuration changed. Refresh and review before recovery."
+
+#: source/win-main/sidebar/VersionControlTab.vue
+#, javascript-format
+msgid "Page %s of %s"
+msgstr "Page %s of %s"
+
+#: source/win-git/App.vue
+#, javascript-format
+msgid "Parents: %s"
+msgstr "Parents: %s"
+
+#: source/win-git/App.vue source/win-main/sidebar/VersionControlTab.vue
+msgid "Previous files"
+msgstr "Previous files"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Proceed only if you trust this source and location. Git may run configured filters, hooks, SSH and credential helpers. Cloning contacts the source; no submodules are initialized. Existing repository metadata/destinations will not be overwritten. Failed or cancelled setup can leave partial files, which Zettlr will not delete."
+msgstr "Proceed only if you trust this source and location. Git may run configured filters, hooks, SSH and credential helpers. Cloning contacts the source; no submodules are initialized. Existing repository metadata/destinations will not be overwritten. Failed or cancelled setup can leave partial files, which Zettlr will not delete."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Pull cancelled. Fetch completed; no integration or push was performed."
+msgstr "Pull cancelled. Fetch completed; no integration or push was performed."
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Pull policy (this operation only)"
+msgstr "Pull policy (this operation only)"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Pull…"
+msgstr "Pull…"
+
+#: source/common/vue/git/RemoteControls.vue source/win-main/sidebar/VersionControlTab.vue
+msgid "Push"
+msgstr "Push"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Push / Publish…"
+msgstr "Push / Publish…"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Push URL override (optional)"
+msgstr "Push URL override (optional)"
+
+#: source/win-git/App.vue
+msgid "Read-only source diff. Merge commits are compared with their first parent. Large diffs must be inspected in an external client."
+msgstr "Read-only source diff. Merge commits are compared with their first parent. Large diffs must be inspected in an external client."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Rebase"
+msgstr "Rebase"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Rebase local commits"
+msgstr "Rebase local commits"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Rebase preserving merges"
+msgstr "Rebase preserving merges"
+
+#: source/win-git/App.vue source/win-main/sidebar/VersionControlTab.vue
+msgid "Refresh"
+msgstr "Refresh"
+
+#: source/common/vue/git/RemoteControls.vue source/common/vue/git/RepositoryControls.vue
+msgid "Remote"
+msgstr "Remote"
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Remote branch"
+msgstr "Remote branch"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Remote configuration changed before publication. Refresh and review."
+msgstr "Remote configuration changed before publication. Refresh and review."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Remote configuration changed, or a new remote needs a fetch URL. Refresh and review."
+msgstr "Remote configuration changed, or a new remote needs a fetch URL. Refresh and review."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Remote configuration changed. Refresh and review before editing it."
+msgstr "Remote configuration changed. Refresh and review before editing it."
+
+#: source/app/service-providers/git/input-validation.ts
+msgid "Remote names must start with a letter or number and contain only letters, numbers, dots, underscores and hyphens."
+msgstr "Remote names must start with a letter or number and contain only letters, numbers, dots, underscores and hyphens."
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Remote operations"
+msgstr "Remote operations"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Remote read access succeeded. This does not prove push permission; public repositories may allow reads without signing in."
+msgstr "Remote read access succeeded. This does not prove push permission; public repositories may allow reads without signing in."
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Remote to configure"
+msgstr "Remote to configure"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Remote to test (read access only)"
+msgstr "Remote to test (read access only)"
+
+#: source/app/service-providers/git/input-validation.ts
+msgid "Remote URLs must not contain whitespace."
+msgstr "Remote URLs must not contain whitespace."
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Remotes"
+msgstr "Remotes"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Remove local push override; use fetch URL"
+msgstr "Remove local push override; use fetch URL"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Remove upstream"
+msgstr "Remove upstream"
+
+#: source/win-git/App.vue source/win-main/sidebar/VersionControlTab.vue
+msgid "Repository"
+msgstr "Repository"
+
+#: source/win-git/App.vue
+msgid "Repository changed. Refresh to see the latest saved state."
+msgstr "Repository changed. Refresh to see the latest saved state."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Repository location changed. Disable and reattach it before continuing."
+msgstr "Repository location changed. Disable and reattach it before continuing."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Repository location changed. Reattach before continuing."
+msgstr "Repository location changed. Reattach before continuing."
+
+#: source/app/service-providers/git/repository-setup.ts
+msgid "Repository setup cancelled."
+msgstr "Repository setup cancelled."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Repository setup cancelled. Any partial files have been left in place; inspect the destination before retrying."
+msgstr "Repository setup cancelled. Any partial files have been left in place; inspect the destination before retrying."
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Repository setup controls"
+msgstr "Repository setup controls"
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Repository state changed during integration preparation. Refresh and review; no integration was started."
+msgstr "Repository state changed during integration preparation. Refresh and review; no integration was started."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Repository state changed; publication stopped. Refresh and review."
+msgstr "Repository state changed; publication stopped. Refresh and review."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Repository state or Git configuration changed. Refresh and review before contacting the remote."
+msgstr "Repository state or Git configuration changed. Refresh and review before contacting the remote."
+
+#: source/common/vue/git/GitSetup.vue
+msgid "Repository URL or absolute local path"
+msgstr "Repository URL or absolute local path"
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Resolve all conflicts before committing."
+msgstr "Resolve all conflicts before committing."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Resolve conflicts, save files and explicitly stage all resolutions before continuing. Unstaged/untracked files must be resolved separately."
+msgstr "Resolve conflicts, save files and explicitly stage all resolutions before continuing. Unstaged/untracked files must be resolved separately."
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Save Remote Configuration…"
+msgstr "Save Remote Configuration…"
+
+#: source/win-git/App.vue
+msgid "Saved file changes"
+msgstr "Saved file changes"
+
+#: source/win-git/App.vue
+msgid "Scrollable commit list"
+msgstr "Scrollable commit list"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Select a branch"
+msgstr "Select a branch"
+
+#: source/win-git/App.vue
+msgid "Select a commit or changed file"
+msgstr "Select a commit or changed file"
+
+#: source/app/service-providers/git/repository-setup.ts
+msgid "Select a directory."
+msgstr "Select a directory."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Select a local branch with a commit before pulling or pushing."
+msgstr "Select a local branch with a commit before pulling or pushing."
+
+#: source/app/service-providers/git/input-validation.ts
+msgid "Select a local or remote-tracking branch."
+msgstr "Select a local or remote-tracking branch."
+
+#: source/common/vue/git/GitAuthentication.vue source/common/vue/git/RemoteControls.vue
+msgid "Select a remote"
+msgstr "Select a remote"
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Select a remote-tracking branch for the upstream."
+msgstr "Select a remote-tracking branch for the upstream."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Select a working-tree repository, not a bare repository."
+msgstr "Select a working-tree repository, not a bare repository."
+
+#: source/app/service-providers/git/repository-service.ts source/app/service-providers/git/validate-request.ts
+msgid "Select between 1 and 500 files."
+msgstr "Select between 1 and 500 files."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Select the Git executable"
+msgstr "Select the Git executable"
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Set Upstream…"
+msgstr "Set Upstream…"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Set your remote to git@github.com:OWNER/REPOSITORY.git and use Test Connection. Authorize organization SSO for the key if required."
+msgstr "Set your remote to git@github.com:OWNER/REPOSITORY.git and use Test Connection. Authorize organization SSO for the key if required."
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Set your remote to https://github.com/OWNER/REPOSITORY.git using Repository Controls. Never include a password or token in the URL."
+msgstr "Set your remote to https://github.com/OWNER/REPOSITORY.git using Repository Controls. Never include a password or token in the URL."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Setup left an unexpected repository layout. No trust was granted; inspect the destination and attach it explicitly if appropriate."
+msgstr "Setup left an unexpected repository layout. No trust was granted; inspect the destination and attach it explicitly if appropriate."
+
+#: source/win-git/App.vue
+msgid "Show all loaded commits (accessible list)"
+msgstr "Show all loaded commits (accessible list)"
+
+#: source/common/vue/git/GitDiffView.vue
+msgid "Showing the first 10,000 diff rows. Use unified source or an external client for the rest."
+msgstr "Showing the first 10,000 diff rows. Use unified source or an external client for the rest."
+
+#: source/common/vue/git/GitDiffView.vue
+msgid "Side by side"
+msgstr "Side by side"
+
+#: source/common/vue/git/GitDiffView.vue
+msgid "Side-by-side source comparison"
+msgstr "Side-by-side source comparison"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Signing setup guide"
+msgstr "Signing setup guide"
+
+#: source/common/vue/git/GitAuthentication.vue
+#, javascript-format
+msgid "SSH agent environment detected: %s"
+msgstr "SSH agent environment detected: %s"
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Stage"
+msgstr "Stage"
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Staged Changes"
+msgstr "Staged Changes"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Start your SSH agent and load the key before launching Zettlr. An existing system agent may work without SSH_AUTH_SOCK, especially on Windows."
+msgstr "Start your SSH agent and load the key before launching Zettlr. An existing system agent may work without SSH_AUTH_SOCK, especially on Windows."
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Switch Branch…"
+msgstr "Switch Branch…"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Switch branches after coordinating every editor window. Unsaved repository files require Save and Continue or Cancel. Staged, unstaged or untracked changes block switching; nothing is stashed or discarded. If HEAD is detached, create a branch first to retain unreferenced commits."
+msgstr "Switch branches after coordinating every editor window. Unsaved repository files require Save and Continue or Cancel. Staged, unstaged or untracked changes block switching; nothing is stashed or discarded. If HEAD is detached, create a branch first to retain unreferenced commits."
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Sync pulls then pushes; conflicts or failed editor reloads stop publication. Push sends commits only. Incoming changes require clean saved files; no automatic stash or force-push. First publication to an empty remote uses Push / Publish, not Sync."
+msgstr "Sync pulls then pushes; conflicts or failed editor reloads stop publication. Push sends commits only. Incoming changes require clean saved files; no automatic stash or force-push. First publication to an empty remote uses Push / Publish, not Sync."
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Sync…"
+msgstr "Sync…"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Test Connection"
+msgstr "Test Connection"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Test Connection…"
+msgstr "Test Connection…"
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Test remote read access?"
+msgstr "Test remote read access?"
+
+#: source/app/service-providers/git/repository-setup.ts
+msgid "The destination already exists. Choose a new folder name; no files were changed."
+msgstr "The destination already exists. Choose a new folder name; no files were changed."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "The file resolves outside the repository."
+msgstr "The file resolves outside the repository."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "The file status changed. Refresh and review your selection."
+msgstr "The file status changed. Refresh and review your selection."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "The file status changed. Refresh the changes list."
+msgstr "The file status changed. Refresh the changes list."
+
+#: source/app/service-providers/git/git-runner.ts
+msgid "The Git executable path is not a file."
+msgstr "The Git executable path is not a file."
+
+#: source/app/service-providers/git/git-runner.ts
+msgid "The Git executable path must be absolute."
+msgstr "The Git executable path must be absolute."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "The incoming branch changed while preparing editors. Refresh and review."
+msgstr "The incoming branch changed while preparing editors. Refresh and review."
+
+#: source/app/service-providers/git/working-tree-safety.ts
+msgid "The index uses assume-unchanged/skip-worktree flags or sparse checkout. Use an external Git client and preserve hidden edits before changing the working tree."
+msgstr "The index uses assume-unchanged/skip-worktree flags or sparse checkout. Use an external Git client and preserve hidden edits before changing the working tree."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "The reviewed commit was pushed, but the local branch moved during publication. Refresh before further operations; no automatic retry occurred."
+msgstr "The reviewed commit was pushed, but the local branch moved during publication. Refresh before further operations; no automatic retry occurred."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "The selected branch changed. Refresh and review before continuing."
+msgstr "The selected branch changed. Refresh and review before continuing."
+
+#: source/common/vue/git/GitDiffView.vue
+msgid "The split view renders a scrollable window of rows. Unified source exposes the complete patch for search, copying and assistive technologies."
+msgstr "The split view renders a scrollable window of rows. Unified source exposes the complete patch for search, copying and assistive technologies."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "The staged changes or HEAD changed. Refresh and review them before committing."
+msgstr "The staged changes or HEAD changed. Refresh and review them before committing."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "There are no staged changes to commit."
+msgstr "There are no staged changes to commit."
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "These checks do not execute helpers or validate credentials, keys or agents. URL-specific credential helpers may differ. Default signing keys may work without an explicit key setting."
+msgstr "These checks do not execute helpers or validate credentials, keys or agents. URL-specific credential helpers may differ. Default signing keys may work without an explicit key setting."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "This explicitly contacts the remote and may open your credential manager or SSH authentication prompt. No refs, files or remote contents are changed. Read access does not prove push permission."
+msgstr "This explicitly contacts the remote and may open your credential manager or SSH authentication prompt. No refs, files or remote contents are changed. Read access does not prove push permission."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "This explicitly contacts the selected remote using your configured SSH/HTTPS credentials. Fetch updates remote-tracking branches only. Pull may fast-forward, merge or rebase according to Git configuration or your one-operation choice. Sync pulls, then pushes only after successful integration and editor reload. Push publishes commits only, not uncommitted/unsaved text. No automatic stash, force-push, rollback or retry."
+msgstr "This explicitly contacts the selected remote using your configured SSH/HTTPS credentials. Fetch updates remote-tracking branches only. Pull may fast-forward, merge or rebase according to Git configuration or your one-operation choice. Sync pulls, then pushes only after successful integration and editor reload. Push publishes commits only, not uncommitted/unsaved text. No automatic stash, force-push, rollback or retry."
+
+#: source/app/service-providers/git/repository-setup.ts
+msgid "This location already has Git metadata. Attach it instead; existing metadata will not be overwritten."
+msgstr "This location already has Git metadata. Attach it instead; existing metadata will not be overwritten."
+
+#: source/app/service-providers/git/repository-setup.ts
+msgid "This location is already inside a Git repository. Attach it instead; nested setup is not supported."
+msgstr "This location is already inside a Git repository. Attach it instead; nested setup is not supported."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "This operation owns an autostash. Recover it in an external Git client to preserve the stashed edits."
+msgstr "This operation owns an autostash. Recover it in an external Git client to preserve the stashed edits."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "This rebase has interactive/exec instructions. Continue it in an external Git client; Zettlr will not run its todo commands."
+msgstr "This rebase has interactive/exec instructions. Continue it in an external Git client; Zettlr will not run its todo commands."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "This rebase updates additional branches. Recover it in an external Git client."
+msgstr "This rebase updates additional branches. Recover it in an external Git client."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "This remote has multiple URLs. Edit its configuration in an external Git client to preserve that advanced setup."
+msgstr "This remote has multiple URLs. Edit its configuration in an external Git client to preserve that advanced setup."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "This remote has multiple URLs. Use an external Git client for this advanced setup; Zettlr will not contact extra destinations."
+msgstr "This remote has multiple URLs. Use an external Git client for this advanced setup; Zettlr will not contact extra destinations."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "This remote inherits URLs from global or included configuration. Edit that advanced setup in an external Git client."
+msgstr "This remote inherits URLs from global or included configuration. Edit that advanced setup in an external Git client."
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "This repository is not enabled. Attach it first."
+msgstr "This repository is not enabled. Attach it first."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "This repository uses an unsupported/interactive pull policy. Choose an explicit one-operation policy or use an external Git client."
+msgstr "This repository uses an unsupported/interactive pull policy. Choose an explicit one-operation policy or use an external Git client."
+
+#: source/app/service-providers/git/operation-coordinator.ts
+msgid "Too many Git requests. Wait for the current operations to finish."
+msgstr "Too many Git requests. Wait for the current operations to finish."
+
+#: source/app/service-providers/git/git-provider.ts
+msgid "Trust and Enable"
+msgstr "Trust and Enable"
+
+#: source/common/vue/git/GitDiffView.vue
+msgid "Unified source"
+msgstr "Unified source"
+
+#: source/app/service-providers/git/validate-request.ts
+msgid "Unknown Git operation."
+msgstr "Unknown Git operation."
+
+#: source/win-main/sidebar/VersionControlTab.vue
+#, javascript-format
+msgid "Unsaved files: %s"
+msgstr "Unsaved files: %s"
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Unstage"
+msgstr "Unstage"
+
+#: source/app/service-providers/git/operation-state.ts
+msgid "Unsupported Git operation metadata. Inspect it in an external Git client."
+msgstr "Unsupported Git operation metadata. Inspect it in an external Git client."
+
+#: source/common/vue/git/RepositoryControls.vue
+msgid "Upstream for current branch"
+msgstr "Upstream for current branch"
+
+#: source/app/service-providers/git/input-validation.ts
+msgid "Use forward slashes in remote URLs."
+msgstr "Use forward slashes in remote URLs."
+
+#: source/common/vue/git/RemoteControls.vue
+msgid "Use Git configuration; ask on unconfigured divergence"
+msgstr "Use Git configuration; ask on unconfigured divergence"
+
+#: source/app/service-providers/git/input-validation.ts
+msgid "Use HTTPS or SSH without embedded credentials, query strings or fragments. Remote-helper and other URL schemes are not supported."
+msgstr "Use HTTPS or SSH without embedded credentials, query strings or fragments. Remote-helper and other URL schemes are not supported."
+
+#: source/win-git/App.vue
+msgid "Use selected as base"
+msgstr "Use selected as base"
+
+#: source/win-git/App.vue
+msgid "Use selected as comparison"
+msgstr "Use selected as comparison"
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Use Test Connection below. A compatible manager may open browser sign-in; authorize your account and organization if required. GitHub account passwords do not authenticate HTTPS Git operations."
+msgstr "Use Test Connection below. A compatible manager may open browser sign-in; authorize your account and organization if required. GitHub account passwords do not authenticate HTTPS Git operations."
+
+#: source/common/vue/git/GitAuthentication.vue
+msgid "Verify GitHub’s published host-key fingerprint through the official guide. Never disable host-key verification to fix a connection error."
+msgstr "Verify GitHub’s published host-key fingerprint through the official guide. Never disable host-key verification to fix a connection error."
+
+#: source/win-git/App.vue source/win-main/sidebar/VersionControlTab.vue
+msgid "Version Control"
+msgstr "Version Control"
+
+#: source/win-main/file-manager/util/file-item-context.ts
+msgid "View Git History"
+msgstr "View Git History"
+
+#: source/app/service-providers/git/repository-service.ts
+msgid "Wait for the current Git operation to finish before disabling this repository."
+msgstr "Wait for the current Git operation to finish before disabling this repository."
+
+#: source/win-main/sidebar/VersionControlTab.vue
+msgid "Whole repository. Git compares saved files; unsaved editor changes are not included."
+msgstr "Whole repository. Git compares saved files; unsaved editor changes are not included."
+
+#: source/win-git/App.vue source/win-main/sidebar/VersionControlTab.vue
+msgid "Working tree versus index"
+msgstr "Working tree versus index"
+
+#: source/win-preferences/schema/advanced.ts
+msgid "Allowed URI protocols"
+msgstr "Allowed URI protocols"
+
+#: source/win-preferences/schema/advanced.ts
+msgid "Optional Git integration. Requires Git 2.31 or newer installed separately. Attach trusted repositories and configure the Git executable from the Version Control sidebar."
+msgstr "Optional Git integration. Requires Git 2.31 or newer installed separately. Attach trusted repositories and configure the Git executable from the Version Control sidebar."
+
+#: source/win-preferences/schema/advanced.ts
+msgid "Protocol"
+msgstr "Protocol"
+
+#: source/win-main/file-manager/util/PopoverDirProps.vue
+msgid "Set Up Version Control…"
+msgstr "Set Up Version Control…"
+
+#: source/win-preferences/schema/advanced.ts
+msgid "Show the Version Control sidebar tab"
+msgstr "Show the Version Control sidebar tab"
+
+#: source/win-preferences/schema/advanced.ts
+msgid "Some links can cause your computer to perform actions such as controlling other apps. Zettlr always asks you to confirm before following untrusted links. The list below lists all previously trusted protocols."
+msgstr "Some links can cause your computer to perform actions such as controlling other apps. Zettlr always asks you to confirm before following untrusted links. The list below lists all previously trusted protocols."
+
+#: source/app/service-providers/git/remote-workflow.ts
+msgid "Working files changed during recovery preparation. Resolve unstaged/untracked files and review again; nothing was discarded."
+msgstr "Working files changed during recovery preparation. Resolve unstaged/untracked files and review again; nothing was discarded."

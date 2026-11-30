@@ -64,7 +64,7 @@ export default class GitProvider extends ProviderContract {
         return { ok: true, value: await this.handle(event, request) }
       } catch (err) {
         // Do not serialize raw exceptions, arguments, credentials, or repository contents.
-        return { ok: false, error: err instanceof GitError ? err.message : this.runtime.trans('Git operation failed. Check repository access and refresh before retrying.') }
+        return { ok: false, error: err instanceof GitError ? this.runtime.trans(err.message) : this.runtime.trans('Git operation failed. Check repository access and refresh before retrying.') }
       }
     })
     this.container.config.on('update', this.onConfigChange)
@@ -176,7 +176,7 @@ export default class GitProvider extends ProviderContract {
     if (this.watchers.has(repo.id)) {
       return
     }
-    const paths = [...new Set([ repo.gitDir, repo.commonDir ])].flatMap(dir => [ 'HEAD', 'index', 'config', 'config.worktree', 'packed-refs', 'refs', 'shallow', 'info/grafts', 'MERGE_HEAD', 'rebase-merge', 'rebase-apply' ].map(file => path.join(dir, file)))
+    const paths = [...new Set([ repo.gitDir, repo.commonDir ])].flatMap(dir => [ 'HEAD', 'index', 'config', 'config.worktree', 'packed-refs', 'refs', 'shallow', 'info/grafts', 'MERGE_HEAD', 'MERGE_MSG', 'MERGE_AUTOSTASH', 'ORIG_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG', 'sequencer', 'rebase-merge', 'rebase-apply' ].map(file => path.join(dir, file)))
     const watcher = this.runtime.watch(paths, { ignoreInitial: true, followSymlinks: false })
     watcher.on('all', () => {
       if (this.watchers.get(repo.id) === watcher) {

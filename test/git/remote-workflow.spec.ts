@@ -379,4 +379,26 @@ describe('Git remote workflows (isolated local bare remotes)', function () {
     await assert.rejects(service.testConnection(repo.id, 'origin', status.workflow.token), /changed/)
   })
 
+  it('preserves unrelated ignored files while continuing a rebase', async () => {
+    await commit(root, 'note.md', 'local\n'); await incoming('note.md', 'remote\n')
+    await assert.rejects(transfer('pull', { policy: 'rebase' }))
+    await fs.writeFile(path.join(repo.gitDir, 'info', 'exclude'), 'cache.bin\n')
+    await fs.writeFile(path.join(root, 'cache.bin'), 'keep cache')
+    await fs.writeFile(path.join(root, 'note.md'), 'resolved\n'); await git(root, 'add', '--', 'note.md')
+    const token = (await service.workflowStatus(repo.id)).workflow.token
+    await service.recover(repo.id, 'continue', token, guard, async () => false)
+    assert.equal(await fs.readFile(path.join(root, 'cache.bin'), 'utf8'), 'keep cache')
+  })
+
+  it('rechecks untracked hazards after waiting for destructive abort approval', async () => {
+    await commit(root, 'note.md', 'local\n'); await incoming('note.md', 'remote\n')
+    await assert.rejects(transfer('pull', { policy: 'merge' }))
+    const token = (await service.workflowStatus(repo.id)).workflow.token
+    await assert.rejects(service.recover(repo.id, 'abort', token, guard, async () => {
+      await fs.writeFile(path.join(root, 'keep.md'), 'external edits'); return true
+    }), /Working files changed/)
+    assert.equal(await fs.readFile(path.join(root, 'keep.md'), 'utf8'), 'external edits')
+    assert.equal((await service.workflowStatus(repo.id)).workflow.operation, 'merge')
+  })
+
 })

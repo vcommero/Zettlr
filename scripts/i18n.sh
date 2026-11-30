@@ -29,6 +29,7 @@ echo "Running xgettext ..."
 xgettext \
   --language=JavaScript \
   --keyword=trans \
+  --keyword=GitError:1 \
   --package-name=Zettlr \
   --package-version=$PKGVER \
   --msgid-bugs-address=https://github.com/Zettlr/Zettlr/issues \
@@ -37,6 +38,9 @@ xgettext \
   --from-code utf-8 \
   -o static/i18n.pot \
   $FILES
+
+# Include Git template expressions, which the script-only Vue splitter omits.
+node ./scripts/update-git-i18n.js --template-only
 
 # Afterwards, remove that tmp dir again that the Vue splitter has created
 echo "Removing temporary directory with extracted Vue SFC script tags ..."

@@ -54,7 +54,7 @@
       <section v-for="group in groups" v-bind:key="group.name">
         <h2>{{ group.name }} · {{ group.files.length }}</h2>
         <ul class="git-files">
-          <li v-for="file in group.files" v-bind:key="file.path">
+          <li v-for="file in group.files.slice(page(group) * 100, (page(group) + 1) * 100)" v-bind:key="file.path">
             <span class="git-status" v-bind:title="trans('Index / working tree')">{{ file.index }}{{ file.worktree }}</span>
             <button class="git-path" v-bind:disabled="git.busy" v-on:click="showDiff(file.path, group.target)">
               {{ file.path }}
@@ -64,7 +64,17 @@
             </button>
           </li>
         </ul>
+        <div v-if="group.files.length > 100" class="git-buttons">
+          <button v-bind:disabled="page(group) === 0" v-on:click="pages[group.name] = page(group) - 1">
+            {{ trans('Previous files') }}
+          </button>
+          <span>{{ trans('Page %s of %s', String(page(group) + 1), String(Math.ceil(group.files.length / 100))) }}</span>
+          <button v-bind:disabled="(page(group) + 1) * 100 >= group.files.length" v-on:click="pages[group.name] = page(group) + 1">
+            {{ trans('Next files') }}
+          </button>
+        </div>
       </section>
+      <p>{{ trans('Commit includes all %s staged files across the whole repository, including files on other pages. Review them before committing.', String(staged.length)) }}</p>
       <form v-on:submit.prevent="commit">
         <label>
           {{ trans('Commit message') }}
@@ -101,6 +111,8 @@ const message = computed({
     git.messages[git.selectedId] = value
   }
 })
+const pages = ref<Record<string, number>>({})
+const page = (group: { name: string, files: unknown[] }): number => Math.max(0, Math.min(pages.value[group.name] ?? 0, Math.ceil(group.files.length / 100) - 1))
 const diff = ref('')
 const diffLabel = ref('')
 const files = computed(() => git.snapshot?.status.files ?? [])
@@ -116,19 +128,20 @@ function selectRepository (event: Event): void {
   void git.select((event.target as HTMLSelectElement).value)
 }
 watch(() => git.selectedId, () => {
-  diff.value = ''
+  diff.value = ''; pages.value = {}
 })
+let diffSequence = 0
 async function showDiff (path: string, target: GitDiffTarget): Promise<void> {
-  const id = git.selectedId
+  const id = git.selectedId, sequence = ++diffSequence
   try {
     const result = await gitRequest<string>({ command: 'diff', repositoryId: id, path, target })
-    if (id !== git.selectedId) {
+    if (id !== git.selectedId || sequence !== diffSequence) {
       return
     }
     diffLabel.value = `${path}: ${target === 'index' ? trans('Index versus HEAD') : trans('Working tree versus index')}`
     diff.value = result || trans('No text differences.')
   } catch (err) {
-    git.error = err instanceof Error ? err.message : String(err)
+    if (id === git.selectedId && sequence === diffSequence) {git.error = err instanceof Error ? err.message : String(err)}
   }
 }
 async function commit (): Promise<void> {
@@ -154,6 +167,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stopListening?.()
   stopProgress?.()
+  diffSequence++
   window.removeEventListener('focus', git.refresh)
 })
 </script>

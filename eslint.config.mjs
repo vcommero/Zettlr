@@ -19,6 +19,7 @@ export default defineConfig([
       'resources/**/*.js',
       // Ignore all generated code
       '.webpack/**/*',
+      '.yarn/**/*', // Dependency caches and workspace-contained test/build artifacts
     ]
   },
   // This extends the following configs:

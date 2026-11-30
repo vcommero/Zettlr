@@ -104,4 +104,5 @@ No built-in GitHub OAuth, pull-request UI, force-push, reset/clean, hunk staging
 automatic commits/synchronization. Large/binary diffs may require an external
 client. Platform credential, signing, native-dialog and multi-window behavior must
 be checked on supported operating systems before release. See
-`GIT_INTEGRATION_IMPLEMENTATION.md` for actual validation and outstanding work.
+`GIT_INTEGRATION_IMPLEMENTATION.md` for actual validation and
+`GIT_INTEGRATION_RELEASE_CHECKLIST.md` for outstanding acceptance work.

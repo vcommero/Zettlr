@@ -23,15 +23,13 @@ Branch: `overhauled-git-integration`, created from freshly fetched
 
 ## Milestones (sequencing, not reduced scope)
 
-**Current position:** Foundation and Repository operations are implemented, including
-init/clone, branch/remote editing and document/autosave coordination. Inspection
-and Local authoring still have the UX/validation work listed below. Remote transport
-(fetch/pull/push/sync, publishing and pull-policy handling) is implemented; the
-Remote workflows are implemented, including guarded conflict recovery and guided
-SSH/HTTPS setup. Inspection and local authoring now have their planned implementation; release
-validation remains open under Hardening below.
-Hardening is in progress. A committed checkpoint is not necessarily a completed milestone.
-Checked subitems mean implemented/tested as described, not platform release approval.
+**Current position:** All five functional milestones are implemented: Foundation,
+Inspection, Local authoring, Repository operations and Remote workflows. Hardening
+has automated/component/localization/performance coverage, but remains **open** for
+full-app packaging, real multi-window/native-dialog acceptance, human translation
+review and supported-platform credential/signing validation. See
+`GIT_INTEGRATION_RELEASE_CHECKLIST.md` for the remaining release gate.
+Checked implementation items are not a claim of platform release approval.
 
 - [x] Foundation: typed contracts, bounded/cancellable runner, executable discovery,
   runtime-validated IPC, repository registry and trust.
@@ -72,8 +70,12 @@ Checked subitems mean implemented/tested as described, not platform release appr
   - [x] Repository-operation tests, including local bare-remote clone and guarded branch switching.
   - [x] Local bare-remote transfer tests, including divergence, conflicts and failed editor reloads.
   - [x] Conflict continue/abort tests, including actual Git/document-manager integration.
-  - [ ] Real Electron/UI, multi-window authoring and native-dialog acceptance.
-  - [ ] Accessibility audit, translation completion, performance and platform/package checks.
+  - [x] Reproducible JSDOM and isolated Linux Electron/Chromium component checks.
+  - [x] Bounded file pages/visible rows, stale-response fencing and scalable ignored-path lookup.
+  - [x] Git template/error extraction and English/reference catalogs; PO checks.
+  - [ ] Final current-source main bundle and complete application package (build retry approval pending).
+  - [ ] Full application, real multi-window authoring and native-dialog acceptance.
+  - [ ] Accessibility/human-translation audits, large real repositories and supported-platform acceptance.
 
 ### Committed checkpoints
 
@@ -85,10 +87,14 @@ Checked subitems mean implemented/tested as described, not platform release appr
 | `9be6282a1` | Cross-window document/autosave barrier | Repository operations/Hardening support |
 | `9c3cc56df` | Setup, remotes, branches and upstreams | Repository operations |
 | `54765f138` | Guarded fetch/pull/push/sync and publishing | Partial Remote workflows; Hardening support |
+| `688f8080f` | Guarded merge/rebase Continue and Abort | Remote workflows/Hardening support |
+| `d1c9efab1` | Guided authentication and commit diagnostics | Remote workflows; Local authoring |
+| `86e39960a` | Split/word-level comparisons, commit pairs and file history | Inspection |
+| Commit containing the hardening checkpoint below | Component regressions, catalog coverage, performance/safety checks | Partial Hardening |
 
-Latest recorded full-suite result: **608 passed**, plus **8 passed** focused presentation tests after the untracked-preview refinement. This does not replace the
-outstanding real GUI/platform validation. See checkpoint sections below for the
-commands and validation performed at each stage.
+Latest recorded full-suite result: **612 passed**. Type checking, focused source
+lint, JSDOM and isolated Electron component checks passed. Full repository ESLint:
+**0 errors, 95 warnings**. These do not replace full-app/platform release acceptance.
 
 ## Safety gate for remaining working-tree operations
 
@@ -213,10 +219,13 @@ milestone should have its own commit so it can be reverted independently.
    file-context history with rename following, virtualized rows and stale-page
    rejection. Optional tree decorations/editor gutters remain future enhancements,
    not prerequisites for the agreed core workflow.
-8. Release checks: accessibility, translations (runner errors currently English),
-   large repositories, multi-window interaction, minimum supported Git, packaged
-   Git discovery, Windows/macOS signing/credentials/cancellation. UI automation and
-   a complete application package/runtime smoke test have not been performed.
+8. Remaining release checks are in `GIT_INTEGRATION_RELEASE_CHECKLIST.md`:
+   full application/package, native dialogs and real multi-window editing,
+   accessibility/human translations, large real repositories, minimum supported
+   Git, packaged discovery and Windows/macOS signing/credentials/cancellation.
+   Isolated component automation now runs in JSDOM and Linux Electron/Xvfb, but is
+   not a complete application smoke test. Native Git/dynamic error details can
+   remain English; static application errors and Git UI keys are cataloged.
 
 ### Validation actually run
 
@@ -499,3 +508,42 @@ and remove them afterward. No user repositories/remotes are used as test fixture
   Outstanding real Electron, multi-window, accessibility and platform checks were
   moved to Hardening, **not marked passed**. Platform release acceptance is separate
   from source implementation and headless regressions.
+
+
+## Hardening checkpoint (2026-11-30; release gate still open)
+
+- Previous checkpoint: `86e39960a`. Added `test:git-ui` / `scripts/test-git-ui.js`
+  with JSDOM checks for missing Git, usable help, 100-file pages, exact file action
+  paths, conflicts, offline diagnostics and safe source/split rendering. Its
+  `--electron` mode runs a restricted-CSP fixture with sandboxed BrowserWindow
+  preferences, blocked renderer network access and disposable workspace user data.
+  Linux/Xvfb launch uses test-only `--no-sandbox`; no production setting changed.
+  Pure UI fixtures exclude the native asset relocator that Forge normally patches.
+- Added 100-file status pages in the sidebar/history view and an explicit total-
+  staged-file commit warning. Stale diff responses/errors cannot overwrite newer
+  previews. Watchers now include recovery messages and other operation markers.
+- Recovery rechecks working files after destructive-approval waits. Ignored-file
+  protection now checks pinned recovery targets/replayed commits, allowing unrelated
+  ignored files to survive. Prefix collision lookup replaces the quadratic
+  ignored-files × incoming-files scan with sorted/set lookups. Added three tests,
+  including preservation after a late untracked file and a 20,000-path fixture.
+- Added targeted Vue-template/GitError localization extraction, translation at the
+  provider boundary and **298** missing reference/English keys. Existing translations
+  were preserved; human review/other-language catalog merging remains. Added a
+  release checklist rather than marking unperformed acceptance tests complete.
+- Validation on Linux, Git **2.56.1**, Node **26.13.1**, Electron **44.10.2**:
+  `vue-tsc --noEmit` and focused source lint passed; full Mocha suite **612 passed**;
+  full ESLint **0 errors, 95 warnings**; JSDOM and isolated Electron/Xvfb component
+  checks passed; all PO files parsed; English `msgfmt --check` passed with the
+  existing default-header warnings. `git diff --check` passed. No dependencies or
+  lockfiles changed, and no real credentials/user remotes were used.
+- Initial component harness attempts exposed test-harness issues (SSR compilation,
+  native asset-loader injection) and were fixed before the successful runs. First
+  full lint included generated `.yarn/` bundles; the cache/artifact directory is
+  now explicitly ignored, and the corrected full-source lint result is above.
+  Electron emitted host DBus warnings but the finalized component checks passed.
+- **Not done:** the previously interrupted main-only build has not been replayed;
+  approval to rerun was requested. Final main bundle/package and full-app native
+  dialogs, real multi-window editing, platform credentials/signing and accessibility
+  acceptance remain open. The old `out/` package was not reused as evidence or
+  overwritten. This is a tested hardening checkpoint, **not release sign-off**.

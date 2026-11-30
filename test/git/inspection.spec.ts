@@ -1,5 +1,6 @@
 import { strict as assert } from 'assert'
 import { splitGitDiff, changedWords, gitVisibleRange } from '../../source/common/util/git-diff'
+import { gitPathsOverlap } from '../../source/app/service-providers/git/working-tree-safety'
 import { repositoryFileHistory } from '../../source/common/util/git-file-history'
 
 describe('Git inspection presentation', () => {
@@ -40,6 +41,15 @@ describe('Git inspection presentation', () => {
     assert.equal(repositoryFileHistory(repos, '/notes2/a.md', false), undefined)
     assert.equal(repositoryFileHistory(repos, '/notes/../a.md', false), undefined)
     assert.equal(repositoryFileHistory(repos, '/notes/.git/config', false), undefined)
+  })
+  it('checks ignored-path collisions with bounded lookup rather than a Cartesian scan', () => {
+    assert.equal(gitPathsOverlap(['a/ignored/'], ['a/ignored/new.md']), true)
+    assert.equal(gitPathsOverlap(['a/ignored/deep'], ['a/ignored']), true)
+    assert.equal(gitPathsOverlap(['a/ignored'], ['a/ignorede']), false)
+    assert.equal(gitPathsOverlap(['CAFÉ'], ['cafe\u0301/file']), true)
+    const files = Array.from({ length: 20000 }, (_, i) => `incoming/${i}.md`)
+    const ignored = Array.from({ length: 20000 }, (_, i) => `cache/${i}.md`)
+    assert.equal(gitPathsOverlap(ignored, files), false)
   })
   it('handles Windows path separators and casing without changing displayed file spelling', () => {
     assert.deepEqual(repositoryFileHistory([{ root: 'C:\\Notes', id: 'id', gitDir: '', commonDir: '' }], 'c:\\notes\\My File.md', true), { repositoryId: 'id', path: 'My File.md' })

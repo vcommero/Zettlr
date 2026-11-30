@@ -29,13 +29,21 @@
         <section v-bind:aria-label="trans('Commit history')" v-bind:aria-busy="loading">
           <details v-if="git.snapshot !== undefined">
             <summary>{{ trans('Saved file changes') }} · {{ git.snapshot.status.files.length }}</summary>
-            <div v-for="file in git.snapshot.status.files" v-bind:key="file.path" class="git-saved-file">
+            <div v-for="file in git.snapshot.status.files.slice(savedPage * 100, (savedPage + 1) * 100)" v-bind:key="file.path" class="git-saved-file">
               <span>{{ file.path }}</span>
               <button v-if="file.index !== '.' && file.index !== '?'" v-on:click="showFile(file.path, 'index')">
                 {{ trans('Index versus HEAD') }}
               </button>
               <button v-if="file.worktree !== '.'" v-on:click="showFile(file.path, 'worktree')">
                 {{ trans('Working tree versus index') }}
+              </button>
+            </div>
+            <div v-if="git.snapshot.status.files.length > 100" class="git-buttons">
+              <button v-bind:disabled="savedPage === 0" v-on:click="savedPage--">
+                {{ trans('Previous files') }}
+              </button>
+              <button v-bind:disabled="(savedPage + 1) * 100 >= git.snapshot.status.files.length" v-on:click="savedPage++">
+                {{ trans('Next files') }}
               </button>
             </div>
           </details>
@@ -119,7 +127,7 @@ const commits = ref<GitCommit[]>([])
 const selected = ref<GitCommit>()
 const filePath = ref(new URLSearchParams(window.location.search).get('gitFile') ?? '')
 const baseOid = ref(''), compareOid = ref(''), comparing = ref(false)
-const fullList = ref(false)
+const fullList = ref(false), savedPage = ref(0)
 const historyViewport = ref<HTMLElement>(), historyScroll = ref(0)
 const historyRange = computed(() => fullList.value ? { start: 0, end: commits.value.length } : gitVisibleRange(commits.value.length, historyScroll.value, historyViewport.value?.clientHeight ?? 600, 54))
 const visibleCommits = computed(() => commits.value.slice(historyRange.value.start, historyRange.value.end))
@@ -158,7 +166,7 @@ async function loadHistory (append: boolean): Promise<void> {
   loading.value = true
   git.error = ''
   if (!append) {
-    historyScroll.value = 0
+    historyScroll.value = 0; savedPage.value = 0
     if (historyViewport.value) {historyViewport.value.scrollTop = 0}
     baseOid.value = ''; compareOid.value = ''
     hasMore.value = false
@@ -206,7 +214,7 @@ async function showCommit (commit: GitCommit): Promise<void> {
       diff.value = value
     }
   } catch (err) {
-    git.error = err instanceof Error ? err.message : String(err)
+    if (seq === diffSequence) {git.error = err instanceof Error ? err.message : String(err)}
   }
 }
 async function showFile (path: string, target: GitDiffTarget): Promise<void> {
@@ -220,7 +228,7 @@ async function showFile (path: string, target: GitDiffTarget): Promise<void> {
       diff.value = value || trans('No text differences.')
     }
   } catch (err) {
-    git.error = err instanceof Error ? err.message : String(err)
+    if (seq === diffSequence) {git.error = err instanceof Error ? err.message : String(err)}
   }
 }
 onMounted(async () => {
