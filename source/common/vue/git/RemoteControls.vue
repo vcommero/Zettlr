@@ -1,8 +1,17 @@
 <template>
   <section v-bind:aria-label="trans('Remote operations')">
     <p v-if="git.snapshot?.workflow.operation !== 'none'" role="status">
-      {{ trans('An unfinished Git operation is present. Resolve/stage conflict files as needed, then finish or abort in an external Git client. Transfers and normal commits are blocked until it is complete.') }}
+      {{ trans('An unfinished Git operation is present. Resolve and stage conflict files, then Continue, or Abort to discard resolution edits. Advanced operations require an external Git client. Transfers and normal commits are blocked until it is complete.') }}
     </p>
+    <div v-if="git.snapshot?.workflow.operation === 'merge' || git.snapshot?.workflow.operation === 'rebase'" class="git-buttons">
+      <button v-bind:disabled="git.busy" v-on:click="recover('continue-operation')">
+        {{ trans('Continue Merge / Rebase') }}
+      </button>
+      <button v-bind:disabled="git.busy" v-on:click="recover('abort-operation')">
+        {{ trans('Abort Merge / Rebase…') }}
+      </button>
+      <small>{{ trans('Continue never resumes Sync or pushes automatically. Resolve conflicts in the editor and stage only your intended resolutions.') }}</small>
+    </div>
     <p v-if="git.progress !== undefined" role="status">
       {{ labels[git.progress] }}
     </p>
@@ -60,6 +69,9 @@ const policy = ref<GitPullPolicy|''>('')
 const publish = ref(false)
 const labels: Record<GitTransferStep, string> = { fetch: trans('Fetch'), integrate: trans('Integration / editor reload'), push: trans('Push') }
 const canIntegrate = computed(() => remote.value !== '' && branch.value !== '' && git.snapshot?.status.branch != null && git.snapshot.status.head !== null)
+async function recover (command: 'continue-operation'|'abort-operation'): Promise<void> {
+  if (git.snapshot !== undefined) {await git.act({ command, repositoryId: git.selectedId, token: git.snapshot.workflow.token })}
+}
 function defaults (): void {
   remote.value = git.snapshot?.workflow.upstream?.remote ?? git.snapshot?.remotes[0]?.name ?? ''
   branch.value = git.snapshot?.workflow.upstream?.branch ?? git.snapshot?.status.branch ?? ''

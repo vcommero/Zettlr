@@ -110,6 +110,7 @@ type Commands<C extends string, P = unknown> = { [K in C]: { command: K } & P }[
 
 export type GitRequest =
   | GitTransferRequest
+  | { command: 'continue-operation'|'abort-operation', repositoryId: string, token: string }
   | Commands<'availability'|'list'|'attach'|'configure-executable'|'help'|'cancel-setup'>
   | { command: 'initialize', initialBranch: string }
   | { command: 'clone', url: string, folderName: string, branch?: string }

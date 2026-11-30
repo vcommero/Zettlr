@@ -10,6 +10,8 @@ export interface GitRunOptions {
   maxBytes?: number
   input?: string
   allowedExitCodes?: number[]
+  /** Recovery uses the existing message without launching an invisible editor. */
+  noEditor?: boolean
 }
 
 export interface GitOutput {
@@ -94,7 +96,7 @@ export class GitRunner {
         '-c', 'core.fsmonitor=false', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0',
         ...args
       ], {
-        cwd: options.cwd, env: this.environment, shell: false,
+        cwd: options.cwd, env: options.noEditor === true ? { ...this.environment, GIT_EDITOR: ':', GIT_SEQUENCE_EDITOR: ':' } : this.environment, shell: false,
         // A process group lets cancellation also stop hooks/filters on POSIX.
         detached: process.platform !== 'win32',
         windowsHide: true, stdio: [ 'pipe', 'pipe', 'pipe' ]

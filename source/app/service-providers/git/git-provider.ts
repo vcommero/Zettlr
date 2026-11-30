@@ -386,6 +386,21 @@ export default class GitProvider extends ProviderContract {
         const open = await this.container.documents.getOpenFilesForWorkspace(repo.root)
         return { repository: repo, status, workflow, remotes, branches, unsavedFiles: [...new Set(open.filter(file => isInsideRepository(repo.root, file) && this.container.documents.isModified(file)))] } satisfies GitSnapshot
       }
+      case 'continue-operation': case 'abort-operation': {
+        const abort = request.command === 'abort-operation'
+        try {
+          await service.recover(repo.id, abort ? 'abort' : 'continue', request.token, this.documentGuard(event, generation), async () => {
+            const choice = await this.runtime.dialog.showMessageBox(win, {
+              type: 'warning', title: this.runtime.trans('Abort unfinished Git operation?'), message: repo.root,
+              detail: this.runtime.trans('Abort may discard all conflict-resolution edits, including files just saved by the editor barrier. Git may not restore changes made before an externally started operation. Copy anything you want to keep first. Nothing will be published.'),
+              buttons: [ this.runtime.trans('Cancel'), this.runtime.trans('Abort and discard resolution edits') ], defaultId: 0, cancelId: 0, noLink: true
+            })
+            this.authorizeGeneration(event, generation)
+            return choice.response === 1
+          })
+        } finally {this.notify()}
+        return
+      }
       case 'fetch': case 'pull': case 'push': case 'sync': {
         const preview = await service.previewTransfer(request)
         this.authorizeGeneration(event, generation)

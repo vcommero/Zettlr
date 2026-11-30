@@ -148,6 +148,11 @@ export class RepositoryService {
     })
   }
 
+  async recover (id: string, action: 'continue'|'abort', token: string, guard: GitWorkingTreeGuard, confirmAbort: () => Promise<boolean>): Promise<void> {
+    validateToken(token)
+    await this.withRepository(id, async (repo, signal) => await this.remoteWorkflow.recover(repo, action, token, guard, confirmAbort, signal))
+  }
+
   async previewTransfer (request: GitTransferRequest): Promise<GitTransferPreview> {
     return await this.withRepository(request.repositoryId, async (repo, signal) => await this.remoteWorkflow.preview(repo, request, signal))
   }

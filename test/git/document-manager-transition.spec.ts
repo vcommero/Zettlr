@@ -349,6 +349,36 @@ describe('Document manager working-tree integration', function () {
     } finally {await repositories.shutdown()}
   })
 
+  for (const action of ['continue', 'abort'] as const) {
+    it(`reconciles real merge ${action} across both editor windows`, async () => {
+      const configFile = path.join(temp, 'recovery-gitconfig')
+      await fs.writeFile(configFile, '[user]\nname = Test\nemail = test@example.invalid\n[commit]\ngpgSign = false\n')
+      const runner = new GitRunner(await findGitExecutable(), { ...gitEnvironment(), HOME: temp, XDG_CONFIG_HOME: temp, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: configFile })
+      const git = async (cwd: string, ...args: string[]) => await runner.run(args, { cwd })
+      await git(root, 'init', '--initial-branch=main'); await git(root, 'add', '--', 'note.json'); await git(root, 'commit', '-m', 'base')
+      await git(root, 'checkout', '-b', 'incoming')
+      await fs.writeFile(note, 'incoming'); await git(root, 'commit', '-am', 'incoming')
+      await git(root, 'checkout', 'main')
+      await fs.writeFile(note, 'local'); await git(root, 'commit', '-am', 'local')
+      await assert.rejects(git(root, 'merge', '--no-edit', 'incoming'))
+      const old = await manager.getDocument(note)
+      const repositories = new RepositoryService(runner)
+      try {
+        const repo = await repositories.discover(root); repositories.register(repo)
+        if (action === 'continue') {
+          await fs.writeFile(note, 'resolved'); await git(root, 'add', '--', 'note.json')
+        }
+        const token = (await repositories.workflowStatus(repo.id)).workflow.token
+        await repositories.recover(repo.id, action, token, async (_repo, operation, signal) => {
+          await manager.withWorkingTreeTransition(root, operation, signal)
+        }, async () => true)
+        assert.equal((await manager.getDocument(note)).content, action === 'continue' ? 'resolved' : 'local')
+        assert.equal(await push(note, old.documentId, 0, old.content, 'stale overwrite'), false)
+        assert.equal(reloads.length, 2)
+      } finally {await repositories.shutdown()}
+    })
+  }
+
   it('releases with invalidated paths if a window cannot reload the new state', async () => {
     const old = await manager.getDocument(note)
     onMessage = async (client, message) => {

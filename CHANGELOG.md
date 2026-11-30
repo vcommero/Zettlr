@@ -7,8 +7,8 @@
   Branch creation/switching coordinates open editors and autosave; remote URLs
   and existing branch upstreams can be configured explicitly. Fetch, Pull, Push
   and Sync include explicit publication and pull-policy controls; Sync stops on
-  conflicts or failed editor reloads. Unfinished merges/rebases currently require
-  an external Git client to finish or abort. Enable the feature
+  conflicts or failed editor reloads. Merge/rebase conflicts can be resolved and
+  staged, then explicitly continued or aborted with editor safety checks. Enable the feature
   in Advanced preferences and trust repositories individually. Git must be
   installed separately; nothing is committed or published automatically.
 - We have corrected a citation error in the "citing" section of the Zettlr

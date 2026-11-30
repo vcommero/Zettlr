@@ -82,6 +82,9 @@ class FakeService implements GitRepositoryService {
   async workflowStatus (): Promise<{ status: GitStatus, workflow: GitWorkflow }> {
     return { status: await this.status(), workflow: { token: 'e'.repeat(64), operation: 'none', upstream: null, pullPolicy: null, unsupportedPolicy: false } }
   }
+  async recover (_id: string, action: 'continue'|'abort', _token: string, guard: GitWorkingTreeGuard, confirm: () => Promise<boolean>): Promise<void> {
+    await guard(this.repository, async () => { if (action === 'abort') {await confirm()} }, new AbortController().signal)
+  }
   async previewTransfer (): Promise<GitTransferPreview> { return { currentBranch: 'main', head: 'a'.repeat(40), fetchUrl: 'https://example.invalid/repo.git', pushUrl: 'https://example.invalid/repo.git', policy: null } }
   async transfer (request: GitTransferRequest, guard: GitWorkingTreeGuard, hooks: GitTransferHooks): Promise<GitTransferResult> {
     this.transfers.push(request)
@@ -715,4 +718,17 @@ describe('Git provider platform boundary', function () {
     rejected(await pending, /changed|disabled/)
     assert.equal(service().transfers.length, 0)
   })
+  it('confirms destructive abort inside the all-window document barrier, defaulting to Cancel', async () => {
+    await start(); await attach()
+    runtime.dialog.showMessageBox = (async (_window, options) => {
+      assert.equal(barriers, 1)
+      assert.equal(options.defaultId, 0)
+      assert.match(options.detail ?? '', /discard all conflict-resolution edits/)
+      return { response: 0, checkboxChecked: false }
+    }) as GitProviderRuntime['dialog']['showMessageBox']
+    ok(await request({ command: 'abort-operation', repositoryId: repository.id, token: 'e'.repeat(64) }))
+    assert.equal(barriers, 1)
+    assert.equal(service().transfers.length, 0)
+  })
+
 })

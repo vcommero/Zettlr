@@ -28,6 +28,7 @@ export function validateGitRequest (value: unknown): asserts value is GitRequest
     throw new GitError('Invalid repository ID.')
   }
   switch (req.command) {
+    case 'continue-operation': case 'abort-operation': validateToken(req.token); return
     case 'fetch': case 'pull': case 'push': case 'sync':
       validateRemoteName(req.remote); validateToken(req.token)
       if (req.command !== 'fetch' || req.branch !== undefined) {

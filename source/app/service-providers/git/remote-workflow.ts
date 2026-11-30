@@ -6,6 +6,7 @@ import { GitError, redactGitOutput, type GitRunner } from './git-runner'
 import { validateBranchName, validateRemoteName, validateRemoteUrl } from './input-validation'
 import type { GitWorkingTreeGuard } from './repository-service'
 import { requireOrdinaryIndex } from './working-tree-safety'
+import { operationMetadata, operationFingerprint } from './operation-state'
 
 export interface GitTransferHooks {
   progress: (step: GitTransferStep) => void
@@ -67,7 +68,7 @@ export class GitRemoteWorkflow {
       }
     }
     const config = await this.configuration(repo, signal)
-    const token = createHash('sha256').update(JSON.stringify([ repo.id, status.head, status.branch, status.indexToken, operation ])).update(config).digest('hex')
+    const token = createHash('sha256').update(JSON.stringify([ repo.id, status.head, status.branch, status.indexToken, operation ])).update(config).update(operationFingerprint(await operationMetadata(repo))).digest('hex')
     let upstream: GitWorkflow['upstream'] = null
     if (status.branch !== null) {
       const remote = await this.config(repo, `branch.${status.branch}.remote`, signal)
@@ -237,6 +238,46 @@ export class GitRemoteWorkflow {
     }
   }
 
+  async recover (repo: GitRepository, action: 'continue'|'abort', token: string, guard: GitWorkingTreeGuard, confirmAbort: () => Promise<boolean>, signal: AbortSignal): Promise<void> {
+    await guard(repo, async signal => {
+      await this.verifyIdentity(repo, signal)
+      const status = await this.status(repo, signal)
+      const state = await this.state(repo, signal, status)
+      if (state.token !== token) {throw new GitError('Operation, HEAD, index or configuration changed. Refresh and review before recovery.')}
+      if (state.operation !== 'merge' && state.operation !== 'rebase') {throw new GitError('Only an unfinished merge or rebase can be continued or aborted here.')}
+      await requireOrdinaryIndex(this.runner, repo, signal)
+      const metadata = await operationMetadata(repo)
+      if ([...metadata.keys()].some(name => name.endsWith('autostash') || name === 'MERGE_AUTOSTASH')) {
+        throw new GitError('This operation owns an autostash. Recover it in an external Git client to preserve the stashed edits.')
+      }
+      if (metadata.has('rebase-merge/update-refs')) {throw new GitError('This rebase updates additional branches. Recover it in an external Git client.')}
+      if (state.operation === 'rebase' && metadata.has('rebase-apply/applying')) {
+        throw new GitError('An interrupted git am operation requires an external Git client.')
+      }
+      if (action === 'continue') {
+        if (status.files.some(file => file.conflict || file.worktree !== '.')) {throw new GitError('Resolve conflicts, save files and explicitly stage all resolutions before continuing. Unstaged/untracked files must be resolved separately.')}
+        const todo = metadata.get('rebase-merge/git-rebase-todo') ?? ''
+        if (todo.split('\n').some(line => line.trim() !== '' && !line.trim().startsWith('#') && !/^(pick |p |label |l |reset |t |merge -C |m -C |noop\s*$)/.test(line.trim()))) {
+          throw new GitError('This rebase has interactive/exec instructions. Continue it in an external Git client; Zettlr will not run its todo commands.')
+        }
+      } else {
+        if (status.files.some(file => file.index === '?' || file.worktree === '?')) {throw new GitError('Move untracked files safely before aborting. Git abort can replace files; nothing was discarded.')}
+        if (!await confirmAbort()) {throw new GitError('Abort cancelled. The unfinished operation and resolution edits were retained.')}
+      }
+      // Rebase continuation and abort may write arbitrary paths from later commits.
+      // Fail closed for ignored files instead of guessing about overwrite safety.
+      if (state.operation === 'rebase' || action === 'abort') {
+        const ignored = await this.runner.run([ 'ls-files', '--others', '--ignored', '--exclude-standard', '-z' ], { cwd: repo.root, signal })
+        if (ignored.stdout.length > 0) {throw new GitError('Move ignored files safely or recover in an external Git client before this operation. Zettlr will not risk overwriting them.')}
+      }
+      if ((await this.state(repo, signal)).token !== token) {throw new GitError('Operation changed during recovery preparation. Refresh and review.')}
+      await this.runner.run(state.operation === 'merge'
+        ? action === 'continue' ? [ 'commit', '--no-edit' ] : [ 'merge', '--abort' ]
+        : [ '-c', 'rebase.updateRefs=false', '-c', 'submodule.recurse=false', 'rebase', action === 'continue' ? '--continue' : '--abort' ],
+      { cwd: repo.root, signal, timeoutMs: 120000, noEditor: true })
+    }, signal)
+  }
+
   async transfer (repo: GitRepository, request: GitTransferRequest, guard: GitWorkingTreeGuard, hooks: GitTransferHooks, signal: AbortSignal): Promise<GitTransferResult> {
     const completed: GitTransferStep[] = []
     try {
@@ -276,7 +317,7 @@ export class GitRemoteWorkflow {
       } else if (/repository not found|403|permission.*denied/i.test(detail)) {
         guidance = ' Verify the remote URL and account permissions. Authentication alone does not grant write access.'
       }
-      throw new GitError(`Completed steps: ${completed.join(', ') || 'none'}. ${detail}${guidance}\nA failed/cancelled transfer may still have changed local or remote state. No automatic rollback, stash, force-push or retry was performed. Conflicts/unfinished operations must currently be finished or aborted in an external Git client.`)
+      throw new GitError(`Completed steps: ${completed.join(', ') || 'none'}. ${detail}${guidance}\nA failed/cancelled transfer may still have changed local or remote state. No automatic rollback, stash, force-push or retry was performed. Resolve and stage conflicts, then use Continue or Abort. Advanced operations may require an external Git client.`)
     }
   }
 }

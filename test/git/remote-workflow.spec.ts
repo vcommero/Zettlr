@@ -298,4 +298,64 @@ describe('Git remote workflows (isolated local bare remotes)', function () {
     await assert.rejects(transfer('push', { publish: true }), /Completed steps: push/)
     assert.equal(await git(bare, 'rev-parse', 'refs/heads/main'), head)
   })
+  for (const policy of ['merge', 'rebase'] as const) {
+    it(`continues a resolved ${policy} without publishing or opening a message editor`, async () => {
+      await commit(root, 'note.md', 'local conflict\n'); const remote = await incoming('note.md', 'remote conflict\n')
+      await assert.rejects(transfer('sync', { policy }))
+      await fs.writeFile(path.join(root, 'note.md'), 'resolved\n'); await git(root, 'add', '--', 'note.md')
+      const state = (await service.workflowStatus(repo.id)).workflow
+      await service.recover(repo.id, 'continue', state.token, guard, async () => false)
+      assert.equal((await service.workflowStatus(repo.id)).workflow.operation, 'none')
+      assert.equal(await fs.readFile(path.join(root, 'note.md'), 'utf8'), 'resolved\n')
+      assert.equal(await git(bare, 'rev-parse', 'refs/heads/main'), remote)
+    })
+
+    it(`aborts a ${policy} only after destructive confirmation and reconciles editors`, async () => {
+      const before = await commit(root, 'note.md', 'local conflict\n'); await incoming('note.md', 'remote conflict\n')
+      await assert.rejects(transfer('pull', { policy }))
+      const token = (await service.workflowStatus(repo.id)).workflow.token
+      await assert.rejects(service.recover(repo.id, 'abort', token, guard, async () => false), /Abort cancelled/)
+      let confirmed = 0
+      await service.recover(repo.id, 'abort', token, guard, async () => { confirmed++; return true })
+      assert.equal(confirmed, 1)
+      assert.equal(await git(root, 'rev-parse', 'HEAD'), before)
+      assert.equal(await fs.readFile(path.join(root, 'note.md'), 'utf8'), 'local conflict\n')
+      assert.equal((await service.workflowStatus(repo.id)).workflow.operation, 'none')
+      assert.ok(events.includes('reconcile'))
+    })
+  }
+
+  it('refuses unresolved, unstaged and stale resolutions before continuation', async () => {
+    await commit(root, 'note.md', 'local\n'); await incoming('note.md', 'remote\n')
+    await assert.rejects(transfer('pull', { policy: 'merge' }))
+    let token = (await service.workflowStatus(repo.id)).workflow.token
+    await assert.rejects(service.recover(repo.id, 'continue', token, guard, async () => false), /Resolve conflicts/)
+    await fs.writeFile(path.join(root, 'note.md'), 'resolved\n'); await git(root, 'add', '--', 'note.md')
+    await assert.rejects(service.recover(repo.id, 'continue', token, guard, async () => false), /changed/)
+    token = (await service.workflowStatus(repo.id)).workflow.token
+    await fs.appendFile(path.join(repo.gitDir, 'MERGE_MSG'), 'external message change')
+    await assert.rejects(service.recover(repo.id, 'continue', token, guard, async () => false), /changed/)
+  })
+
+  it('protects untracked files and refuses externally owned autostashes on abort', async () => {
+    await commit(root, 'note.md', 'local\n'); await incoming('note.md', 'remote\n')
+    await assert.rejects(transfer('pull', { policy: 'merge' }))
+    await fs.writeFile(path.join(root, 'keep.md'), 'preserve me')
+    let token = (await service.workflowStatus(repo.id)).workflow.token
+    await assert.rejects(service.recover(repo.id, 'abort', token, guard, async () => true), /untracked/)
+    await fs.rm(path.join(root, 'keep.md'))
+    await fs.writeFile(path.join(repo.gitDir, 'MERGE_AUTOSTASH'), 'a'.repeat(40))
+    token = (await service.workflowStatus(repo.id)).workflow.token
+    await assert.rejects(service.recover(repo.id, 'abort', token, guard, async () => true), /autostash/)
+  })
+
+  it('does not execute externally edited interactive rebase todo commands', async () => {
+    await commit(root, 'note.md', 'local\n'); await incoming('note.md', 'remote\n')
+    await assert.rejects(transfer('pull', { policy: 'rebase' }))
+    await fs.writeFile(path.join(root, 'note.md'), 'resolved\n'); await git(root, 'add', '--', 'note.md')
+    await fs.appendFile(path.join(repo.gitDir, 'rebase-merge', 'git-rebase-todo'), '\nexec echo unsafe\n')
+    const token = (await service.workflowStatus(repo.id)).workflow.token
+    await assert.rejects(service.recover(repo.id, 'continue', token, guard, async () => false), /todo commands/)
+  })
+
 })

@@ -27,8 +27,8 @@ Branch: `overhauled-git-integration`, created from freshly fetched
 init/clone, branch/remote editing and document/autosave coordination. Inspection
 and Local authoring still have the UX/validation work listed below. Remote transport
 (fetch/pull/push/sync, publishing and pull-policy handling) is implemented; the
-Remote workflows milestone remains partial until conflict continue/abort and
-complete authentication guidance are implemented.
+Remote workflows milestone remains partial until complete authentication guidance
+is implemented. Merge/rebase Continue and Abort are now available with safety guards.
 Hardening is in progress. A committed checkpoint is not necessarily a completed milestone.
 Checked subitems mean implemented/tested as described, not platform release approval.
 
@@ -64,14 +64,14 @@ Checked subitems mean implemented/tested as described, not platform release appr
   - [x] Introductory SSH/HTTPS authentication help (not the complete guided setup).
   - [x] Fetch/pull/push/sync, publish/upstream prompts and pull-policy handling.
   - [x] Conflict/unfinished-operation detection and stopping Sync before publication.
-  - [ ] Conflict continue/abort through the document barrier — **next functional checkpoint**.
+  - [x] Conflict continue/abort through the document barrier, with destructive abort confirmation.
   - [ ] Complete authentication guidance/diagnostics beyond introductory help and transfer errors.
 - [ ] Hardening: accessibility, translations, performance, tests and packaging.
   - [x] Automated runner/service/store/provider tests and main/renderer build smoke checks.
   - [x] Document-safety tests, including a real disposable Git checkout and two simulated windows.
   - [x] Repository-operation tests, including local bare-remote clone and guarded branch switching.
   - [x] Local bare-remote transfer tests, including divergence, conflicts and failed editor reloads.
-  - [ ] Conflict continue/abort integration tests as that lifecycle is implemented.
+  - [x] Conflict continue/abort tests, including actual Git/document-manager integration.
   - [ ] Accessibility, translation completion, performance and real GUI/platform/package checks.
 
 ### Committed checkpoints
@@ -83,9 +83,9 @@ Checked subitems mean implemented/tested as described, not platform release appr
 | `65165784b` | History-pagination consistency and regression tests | Inspection/Hardening support |
 | `9be6282a1` | Cross-window document/autosave barrier | Repository operations/Hardening support |
 | `9c3cc56df` | Setup, remotes, branches and upstreams | Repository operations |
-| Commit containing the remote-transport checkpoint below | Guarded fetch/pull/push/sync and publishing | Partial Remote workflows; Hardening support |
+| `54765f138` | Guarded fetch/pull/push/sync and publishing | Partial Remote workflows; Hardening support |
 
-Latest recorded full-suite result: **583 passed**. This does not replace the
+Latest recorded full-suite result: **591 passed** (plus the focused document-recovery tests below). This does not replace the
 outstanding real GUI/platform validation. See checkpoint sections below for the
 commands and validation performed at each stage.
 
@@ -97,8 +97,8 @@ suspend autosave, block new edits, explicitly reload surviving files and close
 deleted/renamed-away paths, and release guards in failure paths. Failed reloads
 remain read-only instead of being permitted to overwrite the new working tree.
 Branch switching and pull integration (including merge/rebase) now use this barrier
-inside the repository queue. Conflict continue/abort remain unexposed; the next
-checkpoint must warn before discarding conflict-resolution edits on abort.
+inside the repository queue. Merge/rebase Continue and Abort also use the barrier.
+Abort asks for destructive confirmation after save/freeze, before Git mutation.
 Future Git-provider operations
 must acquire their repository queue, call this main-only barrier, and revalidate
 Git's working-tree/index state **inside** its operation callback before mutation.
@@ -200,11 +200,11 @@ milestone should have its own commit so it can be reverted independently.
 4. Fetch/pull/push/sync and publish-branch workflow are implemented (checkpoint
    below). Configured pull policy is respected; unconfigured divergence prompts
    Merge/Rebase/Cancel. Sync pushes only after integration and editor reconciliation.
-5. **Next:** merge/rebase continue and abort behind the document barrier. Conflict
-   detection and publication blocking are implemented; lifecycle controls are not.
+5. Merge/rebase Continue/Abort are implemented with metadata-bound approvals and
+   the document barrier (checkpoint below). Advanced operations remain external.
    **Current commits deliberately reject ongoing merges/rebases/cherry-picks.**
-   Conflict files can be inspected/staged, but completion currently requires an
-   external Git client. Do not remove this guard without implementing the lifecycle.
+   Conflict files can be inspected/staged and completed through the explicit recovery
+   controls. Normal Commit must not bypass that lifecycle.
 6. Complete guided credential-manager/SSH setup, actionable identity/signing and
    authentication diagnostics, explicit connection tests (never store credentials).
 7. Finish inspection UX: side-by-side and word-level diffs, arbitrary commit-pair
@@ -428,3 +428,26 @@ and remove them afterward. No user repositories/remotes are used as test fixture
   requiring external tools are preserved, not rewritten. Git 2.31 compatibility,
   real Electron/native dialogs, packaging and Windows/macOS authentication still
   require release validation. Richer inspection and identity/signing UX also remain.
+
+
+## Conflict-recovery checkpoint (2026-11-30)
+
+- Previous checkpoint: `54765f138`. Added Continue Merge/Rebase and Abort controls.
+  Both acquire the common-directory queue and real all-window document barrier.
+  Continue requires resolved, saved and explicitly staged content; it retains the
+  existing message without opening a hidden editor and never resumes Sync/push.
+- Abort defaults to Cancel and warns inside the frozen/saved document barrier
+  that even just-saved resolution edits may be discarded. Actual disk state is
+  reconciled after success or partial failure using the existing document guard.
+- Recovery approval fingerprints now include bounded merge/rebase metadata, not
+  just HEAD/index/configuration. Stale resolutions/messages/todo edits are rejected.
+  Hidden-index flags, untracked abort hazards, ignored-file overwrite hazards,
+  external autostashes, git-am, exec/interactive todo and multi-branch update-refs
+  state fail closed to an external client. No signing/hooks bypass or automatic retry.
+- Added ten regression tests: seven disposable merge/rebase recovery tests, one
+  provider confirmation test and two actual document-manager merge recovery tests
+  with two simulated windows and stale-buffer fencing. Type checking and focused
+  Git source/UI lint passed. Full suite before the last two document tests:
+  **591 passed**; focused document-manager suite including both new tests: **18 passed**.
+- The earlier interrupted main build was not replayed. Final current-source build
+  validation remains pending approval; real GUI/platform/package checks remain open.
