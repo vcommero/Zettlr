@@ -25,8 +25,9 @@ Branch: `overhauled-git-integration`, created from freshly fetched
 
 **Current position:** Foundation is complete. Inspection and Local authoring are
 partially implemented; their remaining UX/validation work is listed below.
-Repository operations and remote Git operations are not implemented. Hardening
-is in progress. A committed checkpoint is not necessarily a completed milestone.
+The document/autosave safety barrier for repository operations is implemented;
+init/clone, branch/remote editing and remote Git operations are not implemented.
+Hardening is in progress. A committed checkpoint is not necessarily a completed milestone.
 Checked subitems mean implemented/tested as described, not platform release approval.
 
 - [x] Foundation: typed contracts, bounded/cancellable runner, executable discovery,
@@ -50,8 +51,10 @@ Checked subitems mean implemented/tested as described, not platform release appr
   - [ ] Real multi-window/editor validation of the local-authoring workflow.
 - [ ] Repository operations: init/clone, remote configuration, branch operations,
   cross-window document/autosave barrier.
-  - [ ] Cross-window document/autosave safety barrier — **next critical milestone work**.
+  - [x] Cross-window document/autosave safety barrier, with headless integration
+    and real CodeMirror synchronization tests (real GUI validation still pending).
   - [ ] Initialize/clone, remote editing, branch creation/switching and upstream setup.
+    **Next functional checkpoint:** repository setup/branch services and UI, using the barrier.
 - [ ] Remote workflows: fetch/pull/push/sync, upstream selection, configured pull
   policy, conflict lifecycle and guided authentication.
   - [x] Introductory SSH/HTTPS authentication help (not the complete guided setup).
@@ -59,7 +62,8 @@ Checked subitems mean implemented/tested as described, not platform release appr
   - [ ] Conflict continue/abort and complete authentication guidance/diagnostics.
 - [ ] Hardening: accessibility, translations, performance, tests and packaging.
   - [x] Automated runner/service/store/provider tests and main/renderer build smoke checks.
-  - [ ] Document-safety/remote integration tests as those features are implemented.
+  - [x] Document-safety tests, including a real disposable Git checkout and two simulated windows.
+  - [ ] Remote integration tests as those features are implemented.
   - [ ] Accessibility, translation completion, performance and real GUI/platform/package checks.
 
 ### Committed checkpoints
@@ -69,17 +73,24 @@ Checked subitems mean implemented/tested as described, not platform release appr
 | `ff046f351` | Optional Git foundation, basic inspection and local commits | Foundation; partial Inspection and Local authoring |
 | `377541b7d` | Provider authorization/lifecycle safety and regression tests | Foundation/Hardening support |
 | `65165784b` | History-pagination consistency and regression tests | Inspection/Hardening support |
+| Commit containing the document-safety checkpoint below | Cross-window document/autosave barrier | Repository operations/Hardening support |
 
-Latest recorded full-suite result: **482 passed**. This does not replace the
+Latest recorded full-suite result: **521 passed**. This does not replace the
 outstanding real GUI/platform validation. See checkpoint sections below for the
 commands and validation performed at each stage.
 
 ## Safety gate for remaining working-tree operations
 
-Do not expose checkout/pull/merge/rebase/abort until the document manager can
-coordinate **all** windows: drain saves, resolve unsaved buffers, prevent new
-edits during transitions, suspend autosave, revalidate repository state, reconcile
-renamed/deleted/modified documents, and release guards in every failure path.
+The document manager now provides `withWorkingTreeTransition()` to coordinate
+**all** editor windows: flush pending edits, drain saves, resolve unsaved buffers,
+suspend autosave, block new edits, explicitly reload surviving files and close
+deleted/renamed-away paths, and release guards in failure paths. Failed reloads
+remain read-only instead of being permitted to overwrite the new working tree.
+Checkout/pull/merge/rebase/abort are still unexposed. Future Git-provider operations
+must acquire their repository queue, call this main-only barrier, and revalidate
+Git's working-tree/index state **inside** its operation callback before mutation.
+Do not invoke it from an application-command/document-provider request, which
+the barrier itself drains. Do not add an IPC endpoint accepting arbitrary callbacks.
 Merely calling `isClean()` or relying on watcher notifications is insufficient.
 Do not silently stash or discard changes. Stop Sync before push on any failure.
 
@@ -136,16 +147,28 @@ milestone should have its own commit so it can be reverted independently.
 - `source/common/vue/git/GitSetup.vue`: setup controls/authentication introduction.
 - `source/win-git/`: separate read-only history/diff renderer, registered in Forge.
 - `source/common/util/git-graph.ts`: graph layout; pages append before relayout.
-- `test/git/`: disposable-repository, parser/queue/security and renderer-store tests.
+- `source/app/service-providers/documents/document-manager.ts`: document authority,
+  serialized saves and transition integration; `documents/index.ts` binds Electron
+  APIs through `document-runtime.ts` so tests exercise the actual implementation.
+- `documents/working-tree-transition.ts`, `documents/transition-clients.ts`:
+  main-side state machine, I/O drain and all-window acknowledgement barrier.
+- `source/common/modules/markdown-editor/transition-registry.ts`, `plugins/remote-doc.ts`,
+  `plugins/transition-guard.ts`: visible/hidden/retiring editor coordination,
+  acknowledged synchronization and programmatic-edit blocking.
+- `source/win-main/document-transition-bridge.ts`: renderer handshake installed
+  before Vue mounts; `source/types/common/document-transition.ts`: wire contracts.
+- `test/git/`: disposable-repository, parser/queue/security, renderer-store,
+  document-manager/barrier and real CodeMirror synchronization tests.
 
 ### Remaining work, in suggested order
 
 1. Provider-level platform-boundary regression tests are implemented (see the
    checkpoint below). Real Electron/native-dialog and manual UI testing remain.
-2. Build/test the cross-window document/autosave barrier described above. Current
-   `DocumentManager.saveFile()` marks versions before async disk writes; cleanliness
-   alone does NOT prove writes are drained. Authority/editor messages also need
-   coordination so pending/new edits cannot overwrite checkout results.
+2. The document/autosave barrier is implemented and tested (checkpoint below).
+   Real Electron multi-window/native-dialog validation remains, and every future
+   working-tree-changing Git operation must be wired through it. Saved versions
+   are now marked only after successful I/O; saves are serialized and explicitly
+   drained, and buffer identities fence old editor messages after reconciliation.
 3. Add initialize/clone, remote fetch/push URL editing, branch lists/create/switch,
    tracking/upstream selection. Use explicit native confirmation for new repository
    operations, constrain clone protocols, never clobber a destination, and report
@@ -238,3 +261,45 @@ and remove them afterward. No user repositories/remotes are used as test fixture
 - Validation: full suite **482 passed**, type checking and focused source lint
   passed; main/history renderer webpack smoke build passed. Checkout/remote
   workflows and real GUI/platform validation still remain.
+
+## Document-safety checkpoint (2026-11-29)
+
+- Previous checkpoint: `f84b9d124` — reconciled milestone checklist. This commit
+  implements the safety-barrier subitem of Repository operations, not that entire
+  milestone. Init/clone, branch/remote editing and fetch/pull/push/sync remain next.
+- Added a main-only working-tree transition with all-window Prepare/Reload
+  acknowledgements, sender/session/frame checks, timeout/cancellation, serialized
+  save queues and explicit I/O/application-command draining. Editors, tab changes,
+  application commands and normal window closing pause during the transition.
+  Late native quit/discard responses cannot act on newer buffer generations.
+- All registered editors, including hidden and retiring instances, freeze before
+  flushing in-flight/unconfirmed collaborative updates. Read-only protection also
+  blocks programmatic local edits, while allowing remote acknowledgements/rebases.
+  Background pull listeners are cancelled on pause/destruction and query current
+  state after subscribing so updates accepted during a pause cannot be stranded.
+- Save and Continue/Cancel never discards or stashes. Only repository buffers are
+  saved/reloaded; unrelated unsaved buffers remain intact. Save completion marks
+  the captured version saved only after successful disk I/O, preserving newer
+  edits and failed-write dirtiness. Divergent dirty symlink aliases fail closed.
+- After attempted mutations (including partial failure/cancellation), invalidate
+  old buffer identities, explicitly reload actual disk state regardless of mtime,
+  and close deleted/renamed-away files without stale text recreating them. Release
+  guards in finally paths; affected failed/pending/unreached reloads stay read-only.
+- The document-manager core now has injected native bindings so tests run the
+  actual authority/save/barrier methods without loading Electron. Existing public
+  document-provider types remain re-exported from their original import path.
+- Added **39 tests**: 15 transition/queue/acknowledgement/registry tests, 15 actual
+  document-manager integration tests (two simulated windows and a disposable real
+  Git checkout), 6 real CodeMirror synchronization tests, and 3 IPC-listener tests.
+- Full suite: `TMPDIR="$PWD/.yarn" ./node_modules/.bin/mocha --inline-diffs`:
+  **521 passed**. `./node_modules/.bin/vue-tsc --noEmit` passed. Focused changed-source
+  ESLint: **0 errors, 4 existing warnings** in the editor extension set/MainEditor.
+  Main/history renderer and main-process Webpack API smoke builds passed, using
+  ignored `.yarn/git-renderer-smoke/` and `.yarn/git-main-smoke/` outputs. The main
+  build retains the previously recorded optional shescape/lregexp warning.
+  `git diff --check` passed. No dependency or lockfile changes were needed.
+- No real Electron GUI, interactive native-dialog, packaging, or Windows/macOS
+  validation is claimed. No actual checkout/pull controls are exposed yet; future
+  callers must revalidate Git state inside this barrier and preserve repository
+  queue/dirty-index safety checks. Tests never mutate this checkout's working tree
+  or contact user remotes as fixtures.

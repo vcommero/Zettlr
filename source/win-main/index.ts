@@ -17,8 +17,10 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import { FocusDirective } from '@common/vue/directives/v-focus'
+import { installDocumentTransitionBridge } from './document-transition-bridge'
 
 const ipcRenderer = window.ipc
+installDocumentTransitionBridge()
 
 // The first thing we have to do is run the window controller
 windowRegister()

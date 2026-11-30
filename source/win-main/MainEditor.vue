@@ -10,6 +10,11 @@
       fullscreen: distractionFree
     }"
   >
+    <p v-if="transitionStatus !== 'ready'" role="status">
+      {{ transitionStatus === 'paused'
+        ? trans('Editing is temporarily paused for a Git working-tree operation.')
+        : trans('This editor could not reload after a Git operation and remains read-only. Close and reopen the file before editing.') }}
+    </p>
     <div v-bind:id="`cm-text-${props.leafId}`">
       <!-- This element will be replaced with Codemirror's wrapper element on mount -->
     </div>
@@ -55,6 +60,7 @@ import type { CustomEditorShortcut } from 'source/common/modules/markdown-editor
 import type { CitationRecord } from 'source/common/modules/markdown-editor/autocomplete/citations'
 import type { FileRecord } from 'source/common/modules/markdown-editor/autocomplete/files'
 import getDocumentTitle from './util/get-document-title'
+import { trans } from '@common/i18n-renderer'
 
 const ipcRenderer = window.ipc
 
@@ -92,6 +98,7 @@ const tagStore = useTagsStore()
 
 // UNREFFED STUFF
 let currentEditor: MarkdownEditor|null = null
+const transitionStatus = ref<'ready'|'paused'|'failed'>('ready')
 
 // EVENT LISTENERS
 ipcRenderer.on('citeproc-database-updated', (_event, _dbPath: string) => {
@@ -468,6 +475,7 @@ watch(tags, (newValue) => {
 async function getEditorFor (doc: string): Promise<MarkdownEditor> {
   const persistentState = props.persistentStateMap.get(doc)
   const editor = new MarkdownEditor(props.leafId, props.windowId, doc, documentAuthorityIPCAPI, undefined, persistentState)
+  editor.on('transition-status', (status: 'ready'|'paused'|'failed') => { transitionStatus.value = status })
 
   // Update the document info on corresponding events
   editor.on('loaded', () => {

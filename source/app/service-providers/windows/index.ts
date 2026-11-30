@@ -355,6 +355,10 @@ export default class WindowProvider extends ProviderContract {
     })
 
     window.on('close', (event) => {
+      if (this._documents.workingTreeTransitionActive) {
+        event.preventDefault()
+        return // Even a clean window may still own frozen/unconfirmed editor state.
+      }
       const key = this.getMainWindowKey(window)
 
       if (key === undefined) {

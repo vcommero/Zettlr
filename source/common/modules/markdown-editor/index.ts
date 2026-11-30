@@ -25,12 +25,15 @@ import './editor.css'
  * APIs
  */
 import EventEmitter from 'events'
+import { editorTransitions } from './transition-registry'
+import { documentTransitionGuard } from './plugins/transition-guard'
 
 // CodeMirror imports
 import { Decoration, type DecorationSet, EditorView } from '@codemirror/view'
 import {
   EditorSelection,
   EditorState,
+  Compartment,
   Text,
   type StateEffect,
   type Extension,
@@ -89,6 +92,9 @@ import { DocumentType } from '@dts/common/documents'
 import { type TagRecord } from '@providers/tags'
 import {
   reloadStateEffect,
+  suspendDocumentSync,
+  resumeDocumentSync,
+  flushDocumentSync,
   type PullUpdateCallback,
   type PushUpdateCallback
 } from './plugins/remote-doc'
@@ -161,7 +167,7 @@ export interface DocumentInfo {
   }>
 }
 
-export type FetchDoc = (filePath: string) => Promise<{ content: string, type: DocumentType, startVersion: number }>
+export type FetchDoc = (filePath: string) => Promise<{ content: string, type: DocumentType, startVersion: number, documentId?: string }>
 
 /**
  * This interface is used to provide the editor with an API of where to fetch
@@ -181,6 +187,8 @@ export interface DocumentAuthorityAPI {
    * Used to push updates to the document authority
    */
   pushUpdates: PushUpdateCallback
+  /** Immediate (not event-blocked) pull used to acknowledge a transition flush. */
+  synchronize?: PullUpdateCallback
 }
 
 /**
@@ -230,6 +238,17 @@ export default class MarkdownEditor extends EventEmitter {
    * @var {DocumentAuthorityAPI}
    */
   private readonly authority: DocumentAuthorityAPI
+  private readonly transitionConfig = new Compartment()
+  private transitionFrozen = false
+  private transitionActive = false
+  private loaded = false
+  private disposed = false
+  private unmountPending = false
+  private retiring = false
+  private reloadPending = false
+  private removedForTransition = false
+  private loading: Promise<void> = Promise.resolve()
+  private unregisterTransition: () => void
   /**
    * The full editor configuration
    *
@@ -306,6 +325,47 @@ export default class MarkdownEditor extends EventEmitter {
       parent: undefined
     })
 
+    this.unregisterTransition = editorTransitions.register({
+      affected: paths => paths.includes(this.representedDocument),
+      freeze: () => {
+        this.transitionActive = true
+        this.transitionFrozen = true
+        this.emit('transition-status', 'paused')
+        if (this.loaded) {
+          this._instance.dispatch({ effects: this.transitionConfig.reconfigure(this.transitionExtensions()) })
+          suspendDocumentSync(this._instance)
+        }
+      },
+      flush: async () => {
+        await this.loading
+        await flushDocumentSync(this._instance)
+      },
+      reload: async (paths, removedPaths) => {
+        if (removedPaths.includes(this.representedDocument)) {
+          this.removedForTransition = true
+          this.unmountPending = true
+          return
+        }
+        if (paths.includes(this.representedDocument)) {await this.reload(true)}
+      },
+      release: safe => {
+        if (this.disposed) {return}
+        this.transitionActive = false
+        this.transitionFrozen = !safe
+        this.emit('transition-status', safe ? 'ready' : 'failed')
+        if (this.loaded) {
+          this._instance.dispatch({ effects: this.transitionConfig.reconfigure(this.transitionExtensions()) })
+          if (safe) {resumeDocumentSync(this._instance)}
+        }
+        if (this.unmountPending) {
+          if (safe && !this.removedForTransition) {this.unmount()} else {this.dispose()}
+        } else if (safe && this.reloadPending) {
+          this.reloadPending = false
+          void this.reload().catch(err => console.error('Could not reload editor', err))
+        }
+      }
+    })
+
     // ... and immediately begin loading the document
     this.loadDocument(persistentState).catch(err => console.error(err))
   }
@@ -319,7 +379,7 @@ export default class MarkdownEditor extends EventEmitter {
    *
    * @return  {Extension[]}                 The extension set
    */
-  private _getExtensions (filePath: string, type: DocumentType, startVersion: number): Extension[] {
+  private _getExtensions (filePath: string, type: DocumentType, startVersion: number, documentId?: string): Extension[] {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const editorInstance = this
 
@@ -329,7 +389,9 @@ export default class MarkdownEditor extends EventEmitter {
         filePath,
         startVersion,
         pullUpdates: this.authority.pullUpdates,
-        pushUpdates: this.authority.pushUpdates
+        pushUpdates: this.authority.pushUpdates,
+        synchronize: this.authority.synchronize,
+        documentId
       },
       updateListener: (update) => {
         // Listen for changes and emit events appropriately
@@ -394,10 +456,22 @@ export default class MarkdownEditor extends EventEmitter {
    * edit it.
    */
   async loadDocument (persistentState?: EditorViewPersistentState): Promise<void> {
-    const { content, type, startVersion } = await this.authority.fetchDoc(this.representedDocument)
+    const loading = this.loading.catch(() => {}).then(async () => await this.loadDocumentState(persistentState))
+    this.loading = loading
+    await loading
+  }
+
+  private transitionExtensions (): Extension[] {
+    return documentTransitionGuard(() => this.transitionFrozen)
+  }
+
+  private async loadDocumentState (persistentState?: EditorViewPersistentState): Promise<void> {
+    const { content, type, startVersion, documentId } = await this.authority.fetchDoc(this.representedDocument)
+    if (this.disposed) {return}
 
     // The documents contents have changed, so we must recreate the state
-    const extensions = this._getExtensions(this.representedDocument, type, startVersion)
+    const extensions = this._getExtensions(this.representedDocument, type, startVersion, documentId)
+    extensions.push(this.transitionConfig.of(this.transitionExtensions()))
     // This particular editor type needs access to the window and leaf IDs
     extensions.push(editorMetadataFacet.of({ windowId: this.windowId, leafId: this.leafId }))
 
@@ -407,6 +481,8 @@ export default class MarkdownEditor extends EventEmitter {
     })
 
     this._instance.setState(state)
+    this.loaded = true
+    if (this.transitionFrozen) {suspendDocumentSync(this._instance)}
 
     // If a persistent state has been passed to the function, we can restore a
     // set of information, such as fold regions or editor selections to
@@ -491,7 +567,11 @@ export default class MarkdownEditor extends EventEmitter {
    * This function allows to reload the full editor contents. This is useful if
    * a setting has changed that requires extensions to be fully reloaded.
    */
-  async reload (): Promise<void> {
+  async reload (forTransition = false): Promise<void> {
+    if (this.transitionActive && !forTransition) {
+      this.reloadPending = true
+      return // Config/external-change reloads must not discard unflushed edits.
+    }
     await this.loadDocument(this.persistentState)
   }
 
@@ -500,6 +580,37 @@ export default class MarkdownEditor extends EventEmitter {
    * LONGER USE THIS CLASS INSTANCE! Instantiate it anew!
    */
   public unmount (): void {
+    if (this.disposed) {return}
+    this.unmountPending = true
+    if (this.transitionActive) {
+      return // Keep the view alive until its pending changes have been drained.
+    }
+    if (this.retiring) {return}
+    if (this.authority.synchronize !== undefined) {
+      // Tab switches can happen just before Prepare arrives. Keep retiring views
+      // registered until all in-flight and unconfirmed updates are acknowledged.
+      this.retiring = true
+      this.transitionFrozen = true
+      if (this.loaded) {
+        this._instance.dispatch({ effects: this.transitionConfig.reconfigure(this.transitionExtensions()) })
+        suspendDocumentSync(this._instance)
+      }
+      void this.loading.then(async () => await flushDocumentSync(this._instance)).then(() => {
+        this.retiring = false
+        if (!this.transitionActive) {this.dispose()}
+      }).catch(err => {
+        this.retiring = false
+        this.emit('transition-status', 'failed')
+        console.error('Retaining an editor whose changes could not be confirmed', err)
+      })
+      return
+    }
+    this.dispose()
+  }
+
+  private dispose (): void {
+    this.disposed = true
+    this.unregisterTransition()
     this.instance.destroy()
   }
 

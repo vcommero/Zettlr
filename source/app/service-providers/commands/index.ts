@@ -92,6 +92,7 @@ export const commands = [
 ]
 
 export default class CommandProvider extends ProviderContract {
+  private readonly pendingCommands = new Set<Promise<unknown>>()
   private readonly _commands: ZettlrCommand[]
 
   // TODO: Right now this just injects the full service container into the
@@ -121,6 +122,17 @@ export default class CommandProvider extends ProviderContract {
    * @return  {Promise<any>}     The return from running the command
    */
   async run (command: string, payload: unknown): Promise<unknown> {
+    if (this._app.documents.workingTreeTransitionActive) {throw new Error('Application commands are paused while Git coordinates the working tree. Try again after it finishes.')}
+    const pending = this.execute(command, payload)
+    this.pendingCommands.add(pending)
+    try { return await pending } finally { this.pendingCommands.delete(pending) }
+  }
+
+  async drainPending (): Promise<void> {
+    await Promise.all([...this.pendingCommands])
+  }
+
+  private async execute (command: string, payload: unknown): Promise<unknown> {
     // FIRST: Try to run a minimal command for which its own custom function
     // wouldn't make sense.
     if (command === 'next-file') {
