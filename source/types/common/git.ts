@@ -127,9 +127,11 @@ export type GitRequest =
   | Commands<'availability'|'list'|'attach'|'configure-executable'|'help'|'cancel-setup'>
   | { command: 'initialize', initialBranch: string }
   | { command: 'clone', url: string, folderName: string, branch?: string }
-  | Commands<'status'|'disable'|'open-history'|'cancel', { repositoryId: string }>
+  | Commands<'status'|'disable'|'cancel', { repositoryId: string }>
   | Commands<'stage'|'unstage', { repositoryId: string, paths: string[] }>
   | { command: 'commit', repositoryId: string, message: string, indexToken: string }
+  | { command: 'open-history', repositoryId: string, path?: string }
+  | { command: 'compare-commits', repositoryId: string, from: string, to: string }
   | { command: 'diff', repositoryId: string, path: string, target: GitDiffTarget }
   | { command: 'history', repositoryId: string, skip: number, path?: string, revisionToken?: string }
   | { command: 'commit-diff', repositoryId: string, oid: string }

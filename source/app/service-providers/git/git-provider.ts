@@ -460,7 +460,8 @@ export default class GitProvider extends ProviderContract {
       case 'history': return await service.history(repo.id, request.skip, request.path, request.revisionToken)
       case 'diff': return await service.diff(repo.id, request.path, request.target)
       case 'commit-diff': return await service.commitDiff(repo.id, request.oid)
-      case 'open-history': this.openHistory(repo.id); return
+      case 'compare-commits': return await service.compareCommits(repo.id, request.from, request.to)
+      case 'open-history': this.openHistory(repo.id, request.path); return
       case 'create-branch': case 'switch-branch': case 'set-upstream': case 'set-remote': {
         const confirmation = await this.runtime.dialog.showMessageBox(win, {
           type: 'warning', title: this.runtime.trans('Confirm repository change'), message: repo.root,
@@ -534,11 +535,11 @@ export default class GitProvider extends ProviderContract {
     }
   }
 
-  private openHistory (repositoryId: string): void {
+  private openHistory (repositoryId: string, filePath?: string): void {
     if (this.historyWindow !== undefined) {
       this.historyWindow.show()
       this.historyWindow.focus()
-      this.historyWindow.webContents.send('git-history-select', repositoryId)
+      if (filePath === undefined) {this.historyWindow.webContents.send('git-history-select', repositoryId)} else {this.historyWindow.webContents.send('git-history-select', repositoryId, filePath)}
       return
     }
     const options: BrowserWindowConstructorOptions = {
@@ -555,6 +556,7 @@ export default class GitProvider extends ProviderContract {
     })
     win.once('ready-to-show', () => win.show())
     const entry = new URL(this.runtime.historyEntry)
+    if (filePath !== undefined) {entry.searchParams.set('gitFile', filePath)}
     entry.hash = repositoryId
     void win.loadURL(entry.toString()).catch(() => {
       this.container.log.error('[Git] Could not open Version Control window.')

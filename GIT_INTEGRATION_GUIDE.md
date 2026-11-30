@@ -85,6 +85,19 @@ anything you need first. Git may not restore pre-existing edits from an external
 started operation. Advanced todo commands, autostashes, hidden index flags or
 ignored/untracked overwrite hazards fail closed; recover in an external client.
 
+## History and comparisons
+
+Use History and Diffs, or View Git History in an enabled repository file's context
+menu. File history follows renames on the current branch; blank file filtering
+shows repository-wide history. Select commits to inspect metadata, summaries and
+first-parent merge diffs. Use the selected commits as comparison endpoints, or
+paste two full commit IDs. Neither historical content nor comparisons are editable.
+
+Choose Unified source or Side by side, with optional changed-word emphasis. Word
+highlighting is a writing aid, not a replacement for the exact source patch. Large
+lists render only visible rows; the accessible full-loaded-list option and unified
+source expose content without virtualization. Limits are stated in the interface.
+
 ## Limits and release validation
 
 No built-in GitHub OAuth, pull-request UI, force-push, reset/clean, hunk staging or

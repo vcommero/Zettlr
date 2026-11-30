@@ -78,7 +78,9 @@ export function validateGitRequest (value: unknown): asserts value is GitRequest
         throw new GitError('Enter a fetch or push URL to change.')
       }
       return
-    case 'status': case 'disable': case 'open-history': case 'cancel': return
+    case 'open-history': if (req.path !== undefined) {validateRepositoryPath(req.path)}; return
+    case 'compare-commits': validateOid(req.from); validateOid(req.to); return
+    case 'status': case 'disable': case 'cancel': return
     case 'stage': case 'unstage':
       if (!Array.isArray(req.paths) || req.paths.length === 0 || req.paths.length > 500) {
         throw new GitError('Select between 1 and 500 files.')

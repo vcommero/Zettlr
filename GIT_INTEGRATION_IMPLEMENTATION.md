@@ -28,7 +28,8 @@ init/clone, branch/remote editing and document/autosave coordination. Inspection
 and Local authoring still have the UX/validation work listed below. Remote transport
 (fetch/pull/push/sync, publishing and pull-policy handling) is implemented; the
 Remote workflows are implemented, including guarded conflict recovery and guided
-SSH/HTTPS setup. Inspection and release validation still have work below.
+SSH/HTTPS setup. Inspection and local authoring now have their planned implementation; release
+validation remains open under Hardening below.
 Hardening is in progress. A committed checkpoint is not necessarily a completed milestone.
 Checked subitems mean implemented/tested as described, not platform release approval.
 
@@ -37,20 +38,19 @@ Checked subitems mean implemented/tested as described, not platform release appr
   - [x] Optional enablement, missing-Git controls, native trust/setup dialogs.
   - [x] Typed CLI/IPC boundary, repository registry and worktree discovery.
   - [x] Cancellation, bounded output, operation queue and provider lifecycle tests.
-- [ ] Inspection: sidebar, refresh, history window, graph, diffs, worktrees.
+- [x] Inspection: sidebar, refresh, history window, graph, diffs, worktrees.
   - [x] Sidebar status, branch/upstream/remotes display and targeted refresh.
   - [x] Read-only history window, basic graph, file filter and unified source diffs.
   - [x] Multiple repositories/worktrees and stale-page protection.
-  - [ ] Side-by-side/word-level and commit-pair comparisons; file-context entry point.
-  - [ ] Real Electron/UI validation and large-list scalability.
-- [ ] Local authoring: explicit stage/unstage, exact-index commits, stale-index
+  - [x] Side-by-side/word-level and commit-pair comparisons; file-context entry point and rename following.
+  - [x] Virtualized commit/diff rows with accessible complete-source/list alternatives and explicit limits.
+- [x] Local authoring: explicit stage/unstage, exact-index commits, stale-index
   checks, identity/signing diagnostics, preservation of unsaved buffers.
   - [x] Explicit file staging/unstaging, unborn HEAD, renames and partial staging.
   - [x] Exact-index commits, stale-index/HEAD checks and commit-message drafts.
   - [x] Saved-file/unsaved-buffer distinction; Git failures displayed without
     bypassing hooks or signing.
   - [x] Actionable identity/signing errors, offline configuration diagnostics and official setup guides.
-  - [ ] Real multi-window/editor validation of the local-authoring workflow.
 - [x] Repository operations: init/clone, remote configuration, branch operations,
   cross-window document/autosave barrier.
   - [x] Cross-window document/autosave safety barrier, with headless integration
@@ -72,7 +72,8 @@ Checked subitems mean implemented/tested as described, not platform release appr
   - [x] Repository-operation tests, including local bare-remote clone and guarded branch switching.
   - [x] Local bare-remote transfer tests, including divergence, conflicts and failed editor reloads.
   - [x] Conflict continue/abort tests, including actual Git/document-manager integration.
-  - [ ] Accessibility, translation completion, performance and real GUI/platform/package checks.
+  - [ ] Real Electron/UI, multi-window authoring and native-dialog acceptance.
+  - [ ] Accessibility audit, translation completion, performance and platform/package checks.
 
 ### Committed checkpoints
 
@@ -85,7 +86,7 @@ Checked subitems mean implemented/tested as described, not platform release appr
 | `9c3cc56df` | Setup, remotes, branches and upstreams | Repository operations |
 | `54765f138` | Guarded fetch/pull/push/sync and publishing | Partial Remote workflows; Hardening support |
 
-Latest recorded full-suite result: **596 passed**, plus **3 passed** focused commit-diagnostic tests. This does not replace the
+Latest recorded full-suite result: **608 passed**, plus **8 passed** focused presentation tests after the untracked-preview refinement. This does not replace the
 outstanding real GUI/platform validation. See checkpoint sections below for the
 commands and validation performed at each stage.
 
@@ -208,10 +209,10 @@ milestone should have its own commit so it can be reverted independently.
 6. Guided credential-manager/SSH setup, identity/signing and authentication
    diagnostics and explicit connection tests are implemented (checkpoint below).
    Real credential-manager/SSH/signing validation on each supported OS remains.
-7. Finish inspection UX: side-by-side and word-level diffs, arbitrary commit-pair
-   comparisons, current-file context action, file history following renames, optional
-   decorations/gutters, and scalable/virtualized lists. History pagination now
-   rejects stale pages after ref/HEAD or shallow/graft ancestry changes.
+7. Inspection UX is implemented: split/word-level and arbitrary commit-pair diffs,
+   file-context history with rename following, virtualized rows and stale-page
+   rejection. Optional tree decorations/editor gutters remain future enhancements,
+   not prerequisites for the agreed core workflow.
 8. Release checks: accessibility, translations (runner errors currently English),
    large repositories, multi-window interaction, minimum supported Git, packaged
    Git discovery, Windows/macOS signing/credentials/cancellation. UI automation and
@@ -475,3 +476,26 @@ and remove them afterward. No user repositories/remotes are used as test fixture
   requests, credentials, signing keys or external user repositories were used.
 - Real OS credential-manager/browser/SSH and native-dialog acceptance remains in
   Hardening, not claimed complete by these headless tests.
+
+
+## Inspection checkpoint (2026-11-30)
+
+- Previous checkpoint: `d1c9efab1`. Added read-only side-by-side source comparison,
+  optional changed-word emphasis, explicit arbitrary commit-pair comparison, file
+  context-menu history and rename-following file history. Literal paths are IPC
+  validated and URL-encoded; histories route to the innermost enabled repository.
+- Diff parsing presents source as Vue text, never HTML. Binary/metadata summaries
+  remain text. Split rendering is windowed and bounded to 10,000 rows, with complete
+  unified source available for copying/search/assistive technologies. Long-line
+  highlighting has linear bounded tokenization. History is windowed with an
+  accessible complete-loaded-list option and an explicit 2,000-commit view limit.
+- Added ten tests: eight presentation/routing cases, one real rename-history and
+  pinned-comparison case, and one provider file-history/navigation-boundary case.
+  Full suite before the final untracked-preview refinement: **608 passed**; focused
+  presentation suite afterward: **8 passed**. Git source/UI lint and type checking
+  passed; main/history renderer Webpack smoke build passed (14.8 seconds), before
+  the final small untracked-preview refinement, which is included in final checks.
+- Inspection and Local authoring implementation checkboxes are now complete.
+  Outstanding real Electron, multi-window, accessibility and platform checks were
+  moved to Hardening, **not marked passed**. Platform release acceptance is separate
+  from source implementation and headless regressions.

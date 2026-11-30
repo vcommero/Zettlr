@@ -493,7 +493,7 @@ export class RepositoryService {
       // ref labels, so external changes invalidate rather than silently shift pages.
       const args = [ 'log', '--stdin', '--topo-order', '--date=iso-strict', '--no-show-signature', '-z', '--format=%H%x00%P%x00%an%x00%aI%x00%s%x00%D', '--max-count=51', `--skip=${skip}` ]
       if (filePath !== undefined) {
-        args.push('--', filePath)
+        args.push('--follow', '--', filePath)
       }
       const result = await this.runner.run(args, { cwd: repo.root, signal, input: `${revisions.tips.join('\n')}\n` })
       if ((await this.historyRevisions(repo, signal, filePath)).token !== revisions.token) {
@@ -546,6 +546,13 @@ export class RepositoryService {
         args.push(file.originalPath)
       }
       return (await this.runner.run(args, { cwd: repo.root, signal, maxBytes: 2 * 1024 * 1024 })).stdout.toString('utf8')
+    })
+  }
+
+  async compareCommits (id: string, from: string, to: string): Promise<string> {
+    validateOid(from); validateOid(to)
+    return await this.withRepository(id, async (repo, signal) => {
+      return (await this.runner.run([ 'diff', '--stat', '--patch', '--no-ext-diff', '--no-textconv', '--no-color', `${from}^{commit}`, `${to}^{commit}`, '--' ], { cwd: repo.root, signal, maxBytes: 2 * 1024 * 1024 })).stdout.toString('utf8')
     })
   }
 

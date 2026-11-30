@@ -109,6 +109,7 @@ class FakeService implements GitRepositoryService {
   async setRemote (): Promise<void> { this.configChanges++ }
   async history (): Promise<{ commits: [], hasMore: false, revisionToken: string }> { return { commits: [], hasMore: false, revisionToken: 'd'.repeat(64) } }
   async diff (): Promise<string> { return 'file patch' }
+  async compareCommits (): Promise<string> { return 'comparison patch' }
   async commitDiff (): Promise<string> { return 'commit patch' }
   async stage (): Promise<void> { this.stages++; await this.stageAction?.() }
   async unstage (): Promise<void> {}
@@ -744,6 +745,16 @@ describe('Git provider platform boundary', function () {
     ok(await request({ command: 'open-guide', guide: 'ssh' }))
     assert.ok(externals[0].startsWith('https://docs.github.com/'))
     rejected(await request({ command: 'open-guide', guide: 'https://evil.invalid' }), /Invalid/)
+  })
+
+  it('opens history at a validated literal file path, including reused windows', async () => {
+    await start(); await attach()
+    ok(await request({ command: 'open-history', repositoryId: repository.id, path: 'folder/my #file.md' }))
+    const history = windows.at(-1)!
+    assert.equal(new URL(history.url).searchParams.get('gitFile'), 'folder/my #file.md')
+    ok(await request({ command: 'open-history', repositoryId: repository.id, path: 'another.md' }))
+    assert.deepEqual(history.sent.at(-1), ['git-history-select', repository.id, 'another.md'])
+    rejected(await request({ command: 'open-history', repositoryId: repository.id, path: '../outside.md' }), /Invalid/)
   })
 
 })

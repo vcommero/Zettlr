@@ -50,6 +50,21 @@ describe('Git integration', function () {
     if (temp !== undefined) await fs.rm(temp, { recursive: true, force: true })
   })
 
+
+  it('follows file renames and compares arbitrary pinned commits without touching files', async () => {
+    await write('old.md', 'original\n'); await service.stage(repo.id, ['old.md']); await commit('original')
+    const before = (await git('rev-parse', 'HEAD')).trim()
+    await git('mv', 'old.md', 'new.md'); await commit('rename')
+    await write('new.md', 'changed\n'); await service.stage(repo.id, ['new.md']); await commit('changed')
+    const after = (await git('rev-parse', 'HEAD')).trim()
+    const history = await service.history(repo.id, 0, 'new.md')
+    assert.deepEqual(history.commits.map(commit => commit.subject), ['changed', 'rename', 'original'])
+    const patch = await service.compareCommits(repo.id, before, after)
+    assert.match(patch, /original/); assert.match(patch, /changed/)
+    assert.equal(await fs.readFile(path.join(root, 'new.md'), 'utf8'), 'changed\n')
+    await assert.rejects(service.compareCommits(repo.id, '--all', after), /Invalid/)
+  })
+
   it('discovers containing repositories and reports unborn branches', async () => {
     const nested = path.join(root, 'subdirectory')
     await fs.mkdir(nested)

@@ -17,6 +17,8 @@ import showPopupMenu, { type AnyMenuItem } from '@common/modules/window-register
 import type { CodeFileDescriptor, MDFileDescriptor, OtherFileDescriptor } from '@dts/common/fsal'
 import type { WindowControlsIPCAPI } from 'source/app/service-providers/windows'
 import { useConfigStore } from 'source/pinia'
+import { useGitStore, gitRequest } from 'source/pinia/git'
+import { repositoryFileHistory } from '@common/util/git-file-history'
 
 const ipcRenderer = window.ipc
 
@@ -95,10 +97,19 @@ export function displayFileContext (event: MouseEvent, fileObject: MDFileDescrip
       })
   }
 
+  const git = useGitStore()
+  const history = repositoryFileHistory(git.repositories, fileObject.path, isWin)
+  if (configStore.config.git.enabled) {
+    template.push({ type: 'separator' }, { type: 'normal', id: 'git-history', label: trans('View Git History'), enabled: git.availability.available && history !== undefined })
+  }
+
   const point = { x: event.clientX, y: event.clientY }
   showPopupMenu(point, template, (clickedID) => {
     callback(clickedID) // TODO
     switch (clickedID) {
+      case 'git-history':
+        if (history !== undefined) {gitRequest({ command: 'open-history', ...history }).catch(err => { git.error = err instanceof Error ? err.message : String(err) })}
+        break
       case 'menu.copy_filename':
         navigator.clipboard.writeText(fileObject.name).catch(err => console.error(err))
         break

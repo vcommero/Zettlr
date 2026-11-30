@@ -45,25 +45,34 @@
           <p v-if="!loading && commits.length === 0">
             {{ trans('No commits to display.') }}
           </p>
-          <ol>
-            <li v-for="(commit, i) in commits" v-bind:key="commit.oid">
-              <svg v-bind:width="graphWidth" height="54" aria-hidden="true">
-                <path
-                  v-for="(d, j) in graph[i].paths" v-bind:key="j" v-bind:d="d"
-                  fill="none" stroke="currentColor"
-                ></path>
-                <circle
-                  v-bind:cx="10 + graph[i].lane * 16" cy="27" r="4"
-                  fill="currentColor"
-                ></circle>
-              </svg>
-              <button v-on:click="showCommit(commit)">
-                <span>{{ commit.subject }}</span>
-                <small>{{ commit.oid.slice(0, 8) }} · {{ commit.author }} · {{ commit.date }} {{ commit.refs }}</small>
-              </button>
-            </li>
-          </ol>
-          <button v-if="hasMore" v-bind:disabled="loading" v-on:click="loadHistory(true)">
+          <label><input v-model="fullList" type="checkbox"> {{ trans('Show all loaded commits (accessible list)') }}</label>
+          <div
+            ref="historyViewport" class="history-viewport" tabindex="0"
+            v-bind:aria-label="trans('Scrollable commit list')" v-on:scroll="historyScroll = ($event.target as HTMLElement).scrollTop"
+          >
+            <ol v-bind:style="{ paddingTop: `${historyRange.start * 54}px`, paddingBottom: `${(commits.length - historyRange.end) * 54}px` }">
+              <li v-for="(commit, i) in visibleCommits" v-bind:key="commit.oid">
+                <svg v-bind:width="graphWidth" height="54" aria-hidden="true">
+                  <path
+                    v-for="(d, j) in graph[i + historyRange.start].paths" v-bind:key="j" v-bind:d="d"
+                    fill="none" stroke="currentColor"
+                  ></path>
+                  <circle
+                    v-bind:cx="10 + graph[i + historyRange.start].lane * 16" cy="27" r="4"
+                    fill="currentColor"
+                  ></circle>
+                </svg>
+                <button v-on:click="showCommit(commit)">
+                  <span>{{ commit.subject }}</span>
+                  <small>{{ commit.oid.slice(0, 8) }} · {{ commit.author }} · {{ commit.date }} {{ commit.refs }}</small>
+                </button>
+              </li>
+            </ol>
+          </div>
+          <p v-if="commits.length >= 2000">
+            {{ trans('History view is limited to 2,000 loaded commits. Filter by file or use an external client for older history.') }}
+          </p>
+          <button v-if="hasMore && commits.length < 2000" v-bind:disabled="loading" v-on:click="loadHistory(true)">
             {{ trans('Load More') }}
           </button>
         </section>
@@ -73,7 +82,22 @@
             {{ trans('Parents: %s', selected.parents.join(', ') || '—') }}
           </p>
           <p>{{ trans('Read-only source diff. Merge commits are compared with their first parent. Large diffs must be inspected in an external client.') }}</p>
-          <pre tabindex="0">{{ diff }}</pre>
+          <form class="git-buttons" v-on:submit.prevent="compare">
+            <label>{{ trans('Base commit (full ID)') }} <input v-model="baseOid" maxlength="64" required></label>
+            <label>{{ trans('Compare commit (full ID)') }} <input v-model="compareOid" maxlength="64" required></label>
+            <button v-bind:disabled="comparing || !baseOid || !compareOid">
+              {{ trans('Compare Commits') }}
+            </button>
+          </form>
+          <div v-if="selected" class="git-buttons">
+            <button v-on:click="baseOid = selected.oid">
+              {{ trans('Use selected as base') }}
+            </button>
+            <button v-on:click="compareOid = selected.oid">
+              {{ trans('Use selected as comparison') }}
+            </button>
+          </div>
+          <GitDiffView v-bind:patch="diff"></GitDiffView>
         </section>
       </div>
     </main>
@@ -82,6 +106,8 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import GitDiffView from '@common/vue/git/GitDiffView.vue'
+import { gitVisibleRange } from '@common/util/git-diff'
 import WindowChrome from '@common/vue/window/WindowChrome.vue'
 import { trans } from '@common/i18n-renderer'
 import { layoutGitGraph } from '@common/util/git-graph'
@@ -91,7 +117,12 @@ import type { GitCommit, GitHistory, GitDiffTarget } from '@dts/common/git'
 const git = useGitStore()
 const commits = ref<GitCommit[]>([])
 const selected = ref<GitCommit>()
-const filePath = ref('')
+const filePath = ref(new URLSearchParams(window.location.search).get('gitFile') ?? '')
+const baseOid = ref(''), compareOid = ref(''), comparing = ref(false)
+const fullList = ref(false)
+const historyViewport = ref<HTMLElement>(), historyScroll = ref(0)
+const historyRange = computed(() => fullList.value ? { start: 0, end: commits.value.length } : gitVisibleRange(commits.value.length, historyScroll.value, historyViewport.value?.clientHeight ?? 600, 54))
+const visibleCommits = computed(() => commits.value.slice(historyRange.value.start, historyRange.value.end))
 const activePath = ref('')
 const diff = ref('')
 const diffLabel = ref('')
@@ -127,6 +158,9 @@ async function loadHistory (append: boolean): Promise<void> {
   loading.value = true
   git.error = ''
   if (!append) {
+    historyScroll.value = 0
+    if (historyViewport.value) {historyViewport.value.scrollTop = 0}
+    baseOid.value = ''; compareOid.value = ''
     hasMore.value = false
     revisionToken.value = undefined
     commits.value = []; diff.value = ''; diffLabel.value = ''; selected.value = undefined; activePath.value = filePath.value; diffSequence++
@@ -152,6 +186,15 @@ async function loadHistory (append: boolean): Promise<void> {
       loading.value = false
     }
   }
+}
+async function compare (): Promise<void> {
+  const seq = ++diffSequence
+  comparing.value = true; selected.value = undefined; diff.value = ''
+  diffLabel.value = `${baseOid.value} → ${compareOid.value}`
+  try {
+    const value = await gitRequest<string>({ command: 'compare-commits', repositoryId: git.selectedId, from: baseOid.value, to: compareOid.value })
+    if (seq === diffSequence) {diff.value = value || trans('No text differences.')}
+  } catch (err) {if (seq === diffSequence) {git.error = err instanceof Error ? err.message : String(err)}} finally {comparing.value = false}
 }
 async function showCommit (commit: GitCommit): Promise<void> {
   const seq = ++diffSequence
@@ -185,7 +228,8 @@ onMounted(async () => {
   if (/^[0-9a-f]{64}$/.test(id)) {
     git.selectedId = id
   }
-  stopListening = window.ipc.on('git-history-select', (_event, id: string) => {
+  stopListening = window.ipc.on('git-history-select', (_event, id: string, path?: string) => {
+    filePath.value = path ?? ''
     void git.select(id).then(async () => await loadHistory(false))
   })
   stopChanges = window.ipc.on('git-provider-changed', () => {
@@ -209,6 +253,9 @@ onBeforeUnmount(() => {
   padding: 16px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column;
   .git-history-panes { display: grid; grid-template-columns: minmax(250px, 40%) minmax(0, 1fr); min-height: 0; flex: 1; gap: 16px; }
   section { min-width: 0; overflow: auto; }
+  section:first-child { display: flex; flex-direction: column; }
+  .history-viewport { flex: 1; min-height: 150px; overflow: auto; }
+  details { max-height: 200px; overflow: auto; }
   ol { padding: 0; margin: 0; list-style: none; }
   li { display: flex; height: 54px; min-width: max-content; }
   svg { flex-shrink: 0; }
