@@ -139,6 +139,13 @@ describe('Repository setup and branch operations', function () {
     assert.equal((await target('main')).checkedOut, true)
   })
 
+  it('refuses hidden index flags rather than risking unreported working-tree edits', async () => {
+    await git('update-index', '--skip-worktree', '--', 'note.md')
+    await fs.writeFile(path.join(root, 'note.md'), 'hidden edits')
+    await assert.rejects(service.createBranch(repo.id, 'new', await token(), guard), /skip-worktree/)
+    assert.equal(await fs.readFile(path.join(root, 'note.md'), 'utf8'), 'hidden edits')
+  })
+
   it('revalidates dirtiness after document preparation, preserving staged/unstaged/untracked files', async () => {
     onPrepare = async () => { await fs.writeFile(path.join(root, 'note.md'), 'saved editor edits') }
     await assert.rejects(service.createBranch(repo.id, 'other', await token(), guard), /Commit or otherwise resolve/)

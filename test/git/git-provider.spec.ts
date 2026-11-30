@@ -8,7 +8,8 @@ import type { AppServiceContainer } from '../../source/app/app-service-container
 import GitProvider from '../../source/app/service-providers/git/git-provider'
 import type { GitProviderRuntime, GitRepositoryService } from '../../source/app/service-providers/git/runtime'
 import { GitError } from '../../source/app/service-providers/git/git-runner'
-import type { GitRepository, GitRequest, GitResult, GitStatus } from '../../source/types/common/git'
+import type { GitRepository, GitRequest, GitResult, GitStatus, GitWorkflow, GitTransferRequest, GitTransferPreview, GitTransferResult, GitPullPolicy } from '../../source/types/common/git'
+import type { GitTransferHooks } from '../../source/app/service-providers/git/remote-workflow'
 import type { GitWorkingTreeGuard } from '../../source/app/service-providers/git/repository-service'
 
 function deferred<T> (): { promise: Promise<T>, resolve: (value: T) => void } {
@@ -56,6 +57,9 @@ class FakeService implements GitRepositoryService {
   setups: string[] = []
   branchChanges = 0
   configChanges = 0
+  transfers: GitTransferRequest[] = []
+  choosePullPolicy = false
+  selectedPolicy: GitPullPolicy|undefined
   constructor (readonly repository: GitRepository) {}
   async discover (): Promise<GitRepository> {
     this.discovers++
@@ -74,6 +78,17 @@ class FakeService implements GitRepositoryService {
   async shutdown (): Promise<void> { this.shutdowns++; await this.shutdownAction?.() }
   async status (): Promise<GitStatus> {
     return { branch: 'main', head: null, upstream: null, ahead: 0, behind: 0, files: [], indexToken: 'b'.repeat(64) }
+  }
+  async workflowStatus (): Promise<{ status: GitStatus, workflow: GitWorkflow }> {
+    return { status: await this.status(), workflow: { token: 'e'.repeat(64), operation: 'none', upstream: null, pullPolicy: null, unsupportedPolicy: false } }
+  }
+  async previewTransfer (): Promise<GitTransferPreview> { return { currentBranch: 'main', head: 'a'.repeat(40), fetchUrl: 'https://example.invalid/repo.git', pushUrl: 'https://example.invalid/repo.git', policy: null } }
+  async transfer (request: GitTransferRequest, guard: GitWorkingTreeGuard, hooks: GitTransferHooks): Promise<GitTransferResult> {
+    this.transfers.push(request)
+    if (this.choosePullPolicy) {this.selectedPolicy = await hooks.choosePolicy()}
+    hooks.progress('fetch')
+    if (request.command === 'pull' || request.command === 'sync') {await guard(this.repository, async () => {}, new AbortController().signal)}
+    return { completed: ['fetch'] }
   }
   async remotes (): Promise<[]> { return [] }
   async branches (): Promise<[]> { return [] }
@@ -661,5 +676,43 @@ describe('Git provider platform boundary', function () {
     ok(await request({ command: 'set-remote', repositoryId: repository.id, name: 'origin', fetchUrl: 'https://example.invalid/repo.git' }))
     assert.equal(service().configChanges, 1)
     assert.equal(barriers, 2) // Local config does not change document contents.
+  })
+
+  it('requires native approval for transfers and sends progress only to the requesting window', async () => {
+    await start(); await attach()
+    const transfer = { command: 'fetch', repositoryId: repository.id, remote: 'origin', token: 'e'.repeat(64) }
+    confirm = 0
+    assert.equal(ok(await request(transfer)), false)
+    assert.equal(service().transfers.length, 0)
+    confirm = 1
+    ok(await request(transfer))
+    assert.equal(service().transfers.length, 1)
+    assert.equal(barriers, 0)
+    assert.ok(main.sent.some(args => args[0] === 'git-provider-progress'))
+    assert.equal(stranger.sent.length, 0)
+  })
+
+  it('offers a native per-operation merge/rebase decision and guards Sync integration', async () => {
+    await start(); await attach()
+    service().choosePullPolicy = true
+    let count = 0
+    runtime.dialog.showMessageBox = (async () => ({ response: ++count === 1 ? 1 : 2, checkboxChecked: false })) as GitProviderRuntime['dialog']['showMessageBox']
+    ok(await request({ command: 'sync', repositoryId: repository.id, remote: 'origin', branch: 'main', token: 'e'.repeat(64) }))
+    assert.equal(service().selectedPolicy, 'rebase')
+    assert.equal(barriers, 1)
+    assert.equal(count, 2)
+  })
+
+  it('rejects late native transfer approval after integration is disabled/re-enabled', async () => {
+    await start(); await attach()
+    const entered = deferred<void>()
+    const choice = deferred<{ response: number, checkboxChecked: boolean }>()
+    runtime.dialog.showMessageBox = (async () => { entered.resolve(); return await choice.promise }) as GitProviderRuntime['dialog']['showMessageBox']
+    const pending = request({ command: 'push', repositoryId: repository.id, remote: 'origin', branch: 'main', token: 'e'.repeat(64) })
+    await entered.promise
+    toggle(false); toggle(true)
+    choice.resolve({ response: 1, checkboxChecked: false })
+    rejected(await pending, /changed|disabled/)
+    assert.equal(service().transfers.length, 0)
   })
 })

@@ -7,6 +7,7 @@ describe('Git renderer store', () => {
   const repository = { id: 'a'.repeat(64), root: '/notes', gitDir: '/notes/.git', commonDir: '/notes/.git' }
   const snapshot: GitSnapshot = {
     repository, remotes: [], branches: [], unsavedFiles: [],
+    workflow: { token: 'e'.repeat(64), operation: 'none', upstream: null, pullPolicy: null, unsupportedPolicy: false },
     status: { branch: 'main', head: null, upstream: null, ahead: 0, behind: 0, files: [], indexToken: 'b'.repeat(64) }
   }
   let original: PropertyDescriptor|undefined
@@ -112,5 +113,36 @@ describe('Git renderer store', () => {
     const store = useGitStore()
     assert.equal(await store.act({ command: 'initialize', initialBranch: 'main' }), false)
     assert.equal(store.error, '')
+  })
+
+  it('scopes progress to an active repository operation and retains completed steps after refresh', async () => {
+    const store = useGitStore()
+    await store.refresh()
+    let finish!: () => void
+    const normal = respond
+    respond = async request => request.command === 'sync'
+      ? await new Promise(resolve => { finish = () => resolve({ ok: true, value: { completed: ['fetch', 'integrate', 'push'] } }) })
+      : await normal(request)
+    const pending = store.act({ command: 'sync', repositoryId: repository.id, remote: 'origin', branch: 'main', token: snapshot.workflow.token })
+    store.reportProgress({ repositoryId: 'foreign', step: 'push' })
+    assert.equal(store.progress, undefined)
+    store.reportProgress({ repositoryId: repository.id, step: 'fetch' })
+    assert.equal(store.progress, 'fetch')
+    finish(); await pending
+    assert.equal(store.progress, undefined)
+    assert.deepEqual(store.completed, ['fetch', 'integrate', 'push'])
+    store.reportProgress({ repositoryId: repository.id, step: 'push' })
+    assert.equal(store.progress, undefined)
+  })
+
+  it('keeps a partial-transfer error after refresh without retrying publication', async () => {
+    const store = useGitStore()
+    await store.refresh()
+    const normal = respond
+    respond = async request => request.command === 'sync' ? { ok: false, error: 'Completed steps: fetch. Conflict; no push.' } : await normal(request)
+    assert.equal(await store.act({ command: 'sync', repositoryId: repository.id, remote: 'origin', branch: 'main', token: snapshot.workflow.token }), false)
+    await store.refresh()
+    assert.match(store.error, /Completed steps: fetch/)
+    assert.equal(requests.filter(req => req.command === 'sync').length, 1)
   })
 })

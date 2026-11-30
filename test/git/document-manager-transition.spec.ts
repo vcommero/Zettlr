@@ -320,6 +320,35 @@ describe('Document manager working-tree integration', function () {
     assert.equal(writeCount, 0)
   })
 
+  it('pulls real incoming changes through the document barrier and fences stale autosave/editor updates', async () => {
+    const configFile = path.join(temp, 'isolated-gitconfig')
+    await fs.writeFile(configFile, '[user]\nname = Test Author\nemail = author@example.invalid\n[commit]\ngpgSign = false\n')
+    const runner = new GitRunner(await findGitExecutable(), { ...gitEnvironment(), HOME: temp, XDG_CONFIG_HOME: temp, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: configFile })
+    const git = async (cwd: string, ...args: string[]): Promise<void> => { await runner.run(args, { cwd }) }
+    await git(root, 'init', '--initial-branch=main'); await git(root, 'add', '--', 'note.json'); await git(root, 'commit', '-m', 'initial')
+    const bare = path.join(temp, 'remote.git'), peer = path.join(temp, 'peer')
+    await git(temp, 'clone', '--bare', '--', root, bare)
+    await git(root, 'remote', 'add', 'origin', bare)
+    await git(temp, 'clone', '--', bare, peer)
+    await fs.writeFile(path.join(peer, 'note.json'), 'incoming branch text')
+    await git(peer, 'add', '--', 'note.json'); await git(peer, 'commit', '-m', 'incoming'); await git(peer, 'push', 'origin', 'main')
+    config.editor.autoSave = 'immediately'
+    const old = await manager.getDocument(note)
+    const repositories = new RepositoryService(runner)
+    try {
+      const repository = await repositories.discover(root); repositories.register(repository)
+      const token = (await repositories.workflowStatus(repository.id)).workflow.token
+      await repositories.transfer({ command: 'pull', repositoryId: repository.id, remote: 'origin', branch: 'main', token }, async (_repository, operation, signal) => {
+        await manager.withWorkingTreeTransition(root, operation, signal)
+      }, { progress: () => {}, choosePolicy: async () => 'merge' })
+      assert.equal((await manager.getDocument(note)).content, 'incoming branch text')
+      assert.equal(await push(note, old.documentId, 0, 'initial', 'stale overwrite'), false)
+      assert.equal(await fs.readFile(note, 'utf8'), 'incoming branch text')
+      assert.equal(reloads.length, 2)
+      assert.equal(writeCount, 0)
+    } finally {await repositories.shutdown()}
+  })
+
   it('releases with invalidated paths if a window cannot reload the new state', async () => {
     const old = await manager.getDocument(note)
     onMessage = async (client, message) => {

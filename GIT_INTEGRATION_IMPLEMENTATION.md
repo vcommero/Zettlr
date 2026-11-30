@@ -25,8 +25,10 @@ Branch: `overhauled-git-integration`, created from freshly fetched
 
 **Current position:** Foundation and Repository operations are implemented, including
 init/clone, branch/remote editing and document/autosave coordination. Inspection
-and Local authoring still have the UX/validation work listed below. Remote workflows
-(fetch/pull/push/sync and conflict lifecycle) are not implemented yet.
+and Local authoring still have the UX/validation work listed below. Remote transport
+(fetch/pull/push/sync, publishing and pull-policy handling) is implemented; the
+Remote workflows milestone remains partial until conflict continue/abort and
+complete authentication guidance are implemented.
 Hardening is in progress. A committed checkpoint is not necessarily a completed milestone.
 Checked subitems mean implemented/tested as described, not platform release approval.
 
@@ -60,13 +62,16 @@ Checked subitems mean implemented/tested as described, not platform release appr
 - [ ] Remote workflows: fetch/pull/push/sync, upstream selection, configured pull
   policy, conflict lifecycle and guided authentication.
   - [x] Introductory SSH/HTTPS authentication help (not the complete guided setup).
-  - [ ] Fetch/pull/push/sync, publish/upstream prompts and pull-policy handling.
-  - [ ] Conflict continue/abort and complete authentication guidance/diagnostics.
+  - [x] Fetch/pull/push/sync, publish/upstream prompts and pull-policy handling.
+  - [x] Conflict/unfinished-operation detection and stopping Sync before publication.
+  - [ ] Conflict continue/abort through the document barrier — **next functional checkpoint**.
+  - [ ] Complete authentication guidance/diagnostics beyond introductory help and transfer errors.
 - [ ] Hardening: accessibility, translations, performance, tests and packaging.
   - [x] Automated runner/service/store/provider tests and main/renderer build smoke checks.
   - [x] Document-safety tests, including a real disposable Git checkout and two simulated windows.
   - [x] Repository-operation tests, including local bare-remote clone and guarded branch switching.
-  - [ ] Remote integration tests as those features are implemented.
+  - [x] Local bare-remote transfer tests, including divergence, conflicts and failed editor reloads.
+  - [ ] Conflict continue/abort integration tests as that lifecycle is implemented.
   - [ ] Accessibility, translation completion, performance and real GUI/platform/package checks.
 
 ### Committed checkpoints
@@ -77,9 +82,10 @@ Checked subitems mean implemented/tested as described, not platform release appr
 | `377541b7d` | Provider authorization/lifecycle safety and regression tests | Foundation/Hardening support |
 | `65165784b` | History-pagination consistency and regression tests | Inspection/Hardening support |
 | `9be6282a1` | Cross-window document/autosave barrier | Repository operations/Hardening support |
-| Commit containing the repository-operations checkpoint below | Setup, remotes, branches and upstreams | Repository operations |
+| `9c3cc56df` | Setup, remotes, branches and upstreams | Repository operations |
+| Commit containing the remote-transport checkpoint below | Guarded fetch/pull/push/sync and publishing | Partial Remote workflows; Hardening support |
 
-Latest recorded full-suite result: **550 passed**. This does not replace the
+Latest recorded full-suite result: **583 passed**. This does not replace the
 outstanding real GUI/platform validation. See checkpoint sections below for the
 commands and validation performed at each stage.
 
@@ -90,8 +96,10 @@ The document manager now provides `withWorkingTreeTransition()` to coordinate
 suspend autosave, block new edits, explicitly reload surviving files and close
 deleted/renamed-away paths, and release guards in failure paths. Failed reloads
 remain read-only instead of being permitted to overwrite the new working tree.
-Branch switching now uses this barrier inside the repository queue. Pull/merge/
-rebase/abort are still unexposed. Future Git-provider operations
+Branch switching and pull integration (including merge/rebase) now use this barrier
+inside the repository queue. Conflict continue/abort remain unexposed; the next
+checkpoint must warn before discarding conflict-resolution edits on abort.
+Future Git-provider operations
 must acquire their repository queue, call this main-only barrier, and revalidate
 Git's working-tree/index state **inside** its operation callback before mutation.
 Do not invoke it from an application-command/document-provider request, which
@@ -152,6 +160,12 @@ milestone should have its own commit so it can be reverted independently.
 - `source/common/vue/git/GitSetup.vue`: setup controls/authentication introduction.
 - `source/common/vue/git/RepositoryControls.vue`: branch creation/switching,
   upstream selection, and explicit remote fetch/push URL configuration.
+- `source/common/vue/git/RemoteControls.vue`: explicit transfers, per-operation
+  pull policy, publishing/upstream selection and stage-level progress.
+- `git/remote-workflow.ts`: queued transfers, policy/configuration snapshots,
+  pinned integration/publication revisions and partial-failure diagnostics.
+- `git/working-tree-safety.ts`: fail-closed checks for advanced index flags that
+  can hide edited files from ordinary status before checkout/integration.
 - `git/repository-setup.ts`, `git/input-validation.ts`: exclusive setup reservations,
   protocol/path/ref input boundaries, and failure/partial-destination handling.
 - `source/win-git/`: separate read-only history/diff renderer, registered in Forge.
@@ -183,10 +197,11 @@ milestone should have its own commit so it can be reverted independently.
    selection. Real GUI/packaged-platform validation remains; complex inherited or
    multiple-URL configurations deliberately require an external client. Remote
    removal/branch deletion and creation from arbitrary revisions are not exposed.
-4. Fetch/pull/push/sync and publish-branch workflow. Respect configured pull policy;
-   prompt merge/rebase on divergence without configuration; recommend merge. Sync
-   pulls then pushes only after successful integration, with step-level progress.
-5. Merge/rebase conflict detection, continue and abort behind the document barrier.
+4. Fetch/pull/push/sync and publish-branch workflow are implemented (checkpoint
+   below). Configured pull policy is respected; unconfigured divergence prompts
+   Merge/Rebase/Cancel. Sync pushes only after integration and editor reconciliation.
+5. **Next:** merge/rebase continue and abort behind the document barrier. Conflict
+   detection and publication blocking are implemented; lifecycle controls are not.
    **Current commits deliberately reject ongoing merges/rebases/cherry-picks.**
    Conflict files can be inspected/staged, but completion currently requires an
    external Git client. Do not remove this guard without implementing the lifecycle.
@@ -361,3 +376,55 @@ and remove them afterward. No user repositories/remotes are used as test fixture
   Git 2.31 requirement remains; this environment does not validate every older
   supported Git build. Fetch/pull/push/sync, publish-branch, conflict continue/abort,
   full authentication guidance, richer inspection UX and release hardening remain.
+
+## Remote-transport checkpoint (2026-11-30)
+
+- Previous checkpoint: `9c3cc56df` — repository setup and guarded branch operations.
+  This implements the transport core, **not the entire Remote workflows milestone**.
+  Conflict Continue/Abort and complete guided authentication remain outstanding.
+- Added explicit Fetch/Pull/Push/Sync controls, selected remote/target branch,
+  one-operation pull-policy overrides, native confirmation of source/destination
+  and reviewed HEAD, explicit publish/upstream configuration, sender-scoped progress
+  and completed-step reporting. No background network operations or automatic retry.
+- Fetch updates only the selected remote-tracking namespace, not local branches,
+  tags or configured arbitrary fetch refspecs. Push publishes a pinned reviewed
+  commit to one selected branch, overriding mirror/force/tag defaults; upstream
+  configuration changes only after successful publication and explicit selection.
+- Pull respects branch/global policy (including fast-forward-only and no-FF merge).
+  Unconfigured divergence offers native Merge (recommended)/Rebase/Cancel without
+  changing Git configuration. Unsupported interactive policy/advanced merge options
+  require an explicit supported override or external client, as appropriate.
+- The common-directory queue covers the whole transfer. Integration acquires the
+  real all-window document/autosave barrier, then rechecks identity, HEAD, index,
+  configuration, incoming OID and clean status, including after native policy waits.
+  Ignored-file collisions and hidden assume-unchanged/skip-worktree/sparse-index
+  edits fail closed. Guarded branch changes now also reject these index flags.
+- Sync pushes only after successful integration **and editor reconciliation**, with
+  renewed configuration/HEAD/index checks. Conflicts remain on disk and are reloaded
+  into editors; normal commits/transfers are blocked until an external client finishes
+  or aborts the unfinished operation. No implicit stash, discard, rollback or force.
+  Failed/cancelled operations report completed steps and possible partial state;
+  successful publication is reported even if subsequent local upstream setup fails.
+- Added basic actionable transfer diagnostics for HTTPS credentials, SSH agents,
+  host-key verification and remote permissions, with credential redaction. Zettlr
+  stores no credentials; browser sign-in depends on installed credential helpers.
+- Added **33 tests**: 26 disposable bare-remote workflow tests, 3 provider tests,
+  2 store tests, one real document-manager pull test with two simulated windows,
+  and one branch-switch hidden-index regression. Coverage includes policies,
+  publication boundaries, rejected pushes, merge/rebase conflicts, cancellation,
+  stale approvals/configuration, failed reconciliation and partial publication.
+  Tests isolate HOME/config and use only local fixtures under `.yarn/`.
+- Validation recorded before interruption: full suite **583 passed** via
+  `TMPDIR="$PWD/.yarn" ./node_modules/.bin/mocha --inline-diffs`; type checking
+  (`vue-tsc --noEmit`) and focused Git source/UI ESLint passed. Renderer and main
+  Webpack API smoke builds passed before the final hidden-index guard addition;
+  that addition affects only the main process. Its subsequent main-only rebuild
+  was interrupted with no recoverable completion result. On resume, no active
+  build/session could be recovered; artifact timestamps do not prove success.
+  Rerun requested from the user, not performed without approval. The earlier main
+  build retained the known optional shescape/lregexp warning. No dependencies changed.
+- Limits: one URL per transfer endpoint; HTTPS/SSH or absolute local paths only;
+  no tag/prune/recursive-submodule transfer UI. Existing advanced configurations
+  requiring external tools are preserved, not rewritten. Git 2.31 compatibility,
+  real Electron/native dialogs, packaging and Windows/macOS authentication still
+  require release validation. Richer inspection and identity/signing UX also remain.

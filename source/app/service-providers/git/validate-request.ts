@@ -28,6 +28,18 @@ export function validateGitRequest (value: unknown): asserts value is GitRequest
     throw new GitError('Invalid repository ID.')
   }
   switch (req.command) {
+    case 'fetch': case 'pull': case 'push': case 'sync':
+      validateRemoteName(req.remote); validateToken(req.token)
+      if (req.command !== 'fetch' || req.branch !== undefined) {
+        validateBranchName(req.branch)
+      }
+      if (req.publish !== undefined && (typeof req.publish !== 'boolean' || (req.command !== 'push' && req.command !== 'sync'))) {
+        throw new GitError('Invalid publish request.')
+      }
+      if (req.policy !== undefined && (typeof req.policy !== 'string' || ![ 'ff-only', 'merge', 'rebase', 'rebase-merges' ].includes(req.policy))) {
+        throw new GitError('Invalid pull policy.')
+      }
+      return
     case 'create-branch': validateBranchName(req.name); validateToken(req.indexToken); return
     case 'switch-branch':
       validateBranchRef(req.ref); validateOid(req.oid); validateToken(req.indexToken)

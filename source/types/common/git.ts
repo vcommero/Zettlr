@@ -72,13 +72,44 @@ export interface GitSnapshot {
   remotes: GitRemote[]
   branches: GitBranch[]
   unsavedFiles: string[]
+  workflow: GitWorkflow
 }
+
+export type GitPullPolicy = 'ff-only'|'merge'|'rebase'|'rebase-merges'
+export type GitTransferStep = 'fetch'|'integrate'|'push'
+export interface GitWorkflow {
+  token: string
+  operation: 'none'|'merge'|'rebase'|'other'
+  upstream: { remote: string, branch: string }|null
+  pullPolicy: GitPullPolicy|null
+  unsupportedPolicy: boolean
+}
+export interface GitTransferRequest {
+  command: 'fetch'|'pull'|'push'|'sync'
+  repositoryId: string
+  remote: string
+  branch?: string
+  token: string
+  publish?: boolean
+  /** One-operation override; does not change Git configuration. */
+  policy?: GitPullPolicy
+}
+export interface GitTransferPreview {
+  currentBranch: string|null
+  head: string|null
+  fetchUrl: string
+  pushUrl: string
+  policy: GitPullPolicy|null
+}
+export interface GitTransferResult { completed: GitTransferStep[] }
+export interface GitProgress { repositoryId: string, step: GitTransferStep }
 
 export type GitDiffTarget = 'worktree'|'index'
 
 type Commands<C extends string, P = unknown> = { [K in C]: { command: K } & P }[C]
 
 export type GitRequest =
+  | GitTransferRequest
   | Commands<'availability'|'list'|'attach'|'configure-executable'|'help'|'cancel-setup'>
   | { command: 'initialize', initialBranch: string }
   | { command: 'clone', url: string, folderName: string, branch?: string }

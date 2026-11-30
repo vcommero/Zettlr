@@ -5,7 +5,7 @@ import type { FSWatcher } from 'chokidar'
 import ProviderContract from '../provider-contract'
 import type { AppServiceContainer } from '../../app-service-container'
 import type { FSALEventPayload } from '../fsal'
-import type { GitAvailability, GitRepository, GitRequest, GitResult, GitSnapshot } from '@dts/common/git'
+import type { GitAvailability, GitRepository, GitRequest, GitResult, GitSnapshot, GitProgress, GitPullPolicy } from '@dts/common/git'
 import { GitError, redactGitOutput } from './git-runner'
 import { isInsideRepository, type GitWorkingTreeGuard } from './repository-service'
 import { validateGitRequest } from './validate-request'
@@ -380,11 +380,45 @@ export default class GitProvider extends ProviderContract {
         return
       }
       case 'status': {
-        const status = await service.status(repo.id)
+        const { status, workflow } = await service.workflowStatus(repo.id)
         const remotes = await service.remotes(repo.id)
         const branches = await service.branches(repo.id)
         const open = await this.container.documents.getOpenFilesForWorkspace(repo.root)
-        return { repository: repo, status, remotes, branches, unsavedFiles: [...new Set(open.filter(file => isInsideRepository(repo.root, file) && this.container.documents.isModified(file)))] } satisfies GitSnapshot
+        return { repository: repo, status, workflow, remotes, branches, unsavedFiles: [...new Set(open.filter(file => isInsideRepository(repo.root, file) && this.container.documents.isModified(file)))] } satisfies GitSnapshot
+      }
+      case 'fetch': case 'pull': case 'push': case 'sync': {
+        const preview = await service.previewTransfer(request)
+        this.authorizeGeneration(event, generation)
+        const confirmation = await this.runtime.dialog.showMessageBox(win, {
+          type: 'warning', title: this.runtime.trans('Confirm Git transfer'), message: repo.root,
+          detail: `${request.command}: ${preview.currentBranch ?? ''} (${preview.head?.slice(0, 12) ?? ''}) → ${request.remote}/${request.branch ?? '*'}\n${preview.fetchUrl}\n${preview.pushUrl}\n${preview.policy ?? this.runtime.trans('Ask on unconfigured divergence')}\n` +
+            this.runtime.trans('This explicitly contacts the selected remote using your configured SSH/HTTPS credentials. Fetch updates remote-tracking branches only. Pull may fast-forward, merge or rebase according to Git configuration or your one-operation choice. Sync pulls, then pushes only after successful integration and editor reload. Push publishes commits only, not uncommitted/unsaved text. No automatic stash, force-push, rollback or retry.') +
+            (request.publish === true ? `\n${this.runtime.trans('After a successful push, set this branch’s upstream to the selected remote branch.')}` : ''),
+          buttons: [ this.runtime.trans('Cancel'), this.runtime.trans('Continue') ], defaultId: 0, cancelId: 0, noLink: true
+        })
+        this.authorizeGeneration(event, generation)
+        if (confirmation.response !== 1) {
+          return false
+        }
+        try {
+          return await service.transfer(request, this.documentGuard(event, generation), {
+            progress: step => {
+              this.authorizeGeneration(event, generation)
+              event.sender.send('git-provider-progress', { repositoryId: repo.id, step } satisfies GitProgress)
+            },
+            choosePolicy: async (): Promise<GitPullPolicy|undefined> => {
+              const choice = await this.runtime.dialog.showMessageBox(win, {
+                type: 'warning', title: this.runtime.trans('Local and remote histories have diverged'), message: repo.root,
+                detail: this.runtime.trans('No pull policy is configured. Choose for this operation only: merge preserves both histories; rebase replays local commits and changes their IDs. Conflicts stop Sync before publication. Git configuration will not be changed.'),
+                buttons: [ this.runtime.trans('Cancel'), this.runtime.trans('Merge (recommended)'), this.runtime.trans('Rebase') ], defaultId: 1, cancelId: 0, noLink: true
+              })
+              this.authorizeGeneration(event, generation)
+              return choice.response === 1 ? 'merge' : choice.response === 2 ? 'rebase' : undefined
+            }
+          })
+        } finally {
+          this.notify()
+        }
       }
       case 'history': return await service.history(repo.id, request.skip, request.path, request.revisionToken)
       case 'diff': return await service.diff(repo.id, request.path, request.target)
@@ -404,20 +438,7 @@ export default class GitProvider extends ProviderContract {
         if (confirmation.response !== 1) {
           return false
         }
-        const guard: GitWorkingTreeGuard = async (repository, operation, signal) => {
-          try {
-            await this.container.documents.withWorkingTreeTransition(repository.root, async signal => {
-              this.authorizeGeneration(event, generation)
-              await operation(signal)
-            }, signal)
-          } catch (err) {
-            if (err instanceof GitError) {
-              throw err
-            }
-            // The document barrier's Save/Cancel/timeout errors must be actionable.
-            throw new GitError(err instanceof Error ? err.message : 'Could not coordinate editor windows. Save affected files and try again.')
-          }
-        }
+        const guard = this.documentGuard(event, generation)
         try {
           if (request.command === 'create-branch') {
             await service.createBranch(repo.id, request.name, request.indexToken, guard)
@@ -458,6 +479,22 @@ export default class GitProvider extends ProviderContract {
     }
     this.watchRepository(repo)
     this.notify()
+  }
+
+  private documentGuard (event: IpcMainInvokeEvent, generation: number): GitWorkingTreeGuard {
+    return async (repository, operation, signal) => {
+      try {
+        await this.container.documents.withWorkingTreeTransition(repository.root, async signal => {
+          this.authorizeGeneration(event, generation)
+          await operation(signal)
+        }, signal)
+      } catch (err) {
+        if (err instanceof GitError) {
+          throw err
+        }
+        throw new GitError(err instanceof Error ? err.message : 'Could not coordinate editor windows. Save affected files and try again.')
+      }
+    }
   }
 
   private openHistory (repositoryId: string): void {

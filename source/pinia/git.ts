@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { GitAvailability, GitRepository, GitRequest, GitResult, GitSnapshot } from '@dts/common/git'
+import type { GitAvailability, GitRepository, GitRequest, GitResult, GitSnapshot, GitProgress, GitTransferStep } from '@dts/common/git'
 
 /** Shared, typed renderer boundary. Runtime authorization lives in the main process. */
 export async function gitRequest<T> (request: GitRequest): Promise<T> {
@@ -19,6 +19,8 @@ export const useGitStore = defineStore('git', () => {
   const busy = ref(false)
   const settingUp = ref(false)
   const error = ref('')
+  const progress = ref<GitTransferStep>()
+  const completed = ref<GitTransferStep[]>([])
   // Keep drafts when switching repositories or sidebar tabs; never clear on errors.
   const messages = ref<Record<string, string>>({})
   let pendingRefresh = false
@@ -66,6 +68,8 @@ export const useGitStore = defineStore('git', () => {
       return false
     }
     busy.value = true
+    progress.value = undefined
+    completed.value = []
     settingUp.value = request.command === 'initialize' || request.command === 'clone'
     operationError = ''
     error.value = ''
@@ -78,6 +82,9 @@ export const useGitStore = defineStore('git', () => {
       if ([ 'attach', 'initialize', 'clone' ].includes(request.command) && typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string') {
         selectedId.value = value.id
       }
+      if (typeof value === 'object' && value !== null && 'completed' in value && Array.isArray(value.completed)) {
+        completed.value = value.completed.filter((step): step is GitTransferStep => step === 'fetch' || step === 'integrate' || step === 'push')
+      }
       return true
     } catch (err) {
       failure = err instanceof Error ? err.message : String(err)
@@ -86,6 +93,7 @@ export const useGitStore = defineStore('git', () => {
     } finally {
       busy.value = false
       settingUp.value = false
+      progress.value = undefined
       pendingRefresh = false
       // Mutations can partially complete even when Git fails or is cancelled.
       await refresh()
@@ -106,6 +114,7 @@ export const useGitStore = defineStore('git', () => {
   async function select (id: string): Promise<void> {
     selectedId.value = id
     snapshot.value = undefined
+    completed.value = []
     await refresh()
   }
 
@@ -114,5 +123,11 @@ export const useGitStore = defineStore('git', () => {
     error.value = ''
   }
 
-  return { availability, repositories, selectedId, snapshot, busy, settingUp, error, messages, refresh, act, select, cancel, clearError }
+  function reportProgress (value: GitProgress): void {
+    if (busy.value && value.repositoryId === selectedId.value && [ 'fetch', 'integrate', 'push' ].includes(value.step)) {
+      progress.value = value.step
+    }
+  }
+
+  return { availability, repositories, selectedId, snapshot, busy, settingUp, error, messages, progress, completed, reportProgress, refresh, act, select, cancel, clearError }
 })

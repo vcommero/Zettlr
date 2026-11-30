@@ -1,13 +1,15 @@
 import { createHash } from 'crypto'
 import { promises as fs } from 'fs'
 import path from 'path'
-import type { GitRepository, GitStatus, GitHistory, GitRemote, GitDiffTarget, GitBranch } from '@dts/common/git'
+import type { GitRepository, GitStatus, GitHistory, GitRemote, GitDiffTarget, GitBranch, GitWorkflow, GitTransferRequest, GitTransferPreview, GitTransferResult } from '@dts/common/git'
 import type { GitRunner } from './git-runner'
 import { GitError, redactGitOutput } from './git-runner'
 import { parseHistory, parseStatus } from './parsers'
 import { GitOperationCoordinator } from './operation-coordinator'
 import { initializeRepository, cloneRepository } from './repository-setup'
 import { validateBranchName, validateBranchRef, validateOid, validateToken, validateRemoteName, validateRemoteUrl } from './input-validation'
+import { GitRemoteWorkflow, type GitTransferHooks } from './remote-workflow'
+import { requireOrdinaryIndex } from './working-tree-safety'
 
 /** Required for every working-tree mutation; supplied by the main-process document manager. */
 export type GitWorkingTreeGuard = (repo: GitRepository, operation: (signal: AbortSignal) => Promise<void>, signal: AbortSignal) => Promise<void>
@@ -29,8 +31,17 @@ export function validateRepositoryPath (value: unknown): asserts value is string
 export class RepositoryService {
   private readonly repositories = new Map<string, GitRepository>()
   private readonly operations = new GitOperationCoordinator()
+  private readonly remoteWorkflow: GitRemoteWorkflow
 
-  constructor (private readonly runner: GitRunner) {}
+  constructor (private readonly runner: GitRunner) {
+    this.remoteWorkflow = new GitRemoteWorkflow(runner,
+      async (repo, signal) => await this.statusFor(repo, signal),
+      async (repo, signal) => {
+        if ((await this.discover(repo.root, signal)).id !== repo.id) {
+          throw new GitError('Repository location changed. Reattach before continuing.')
+        }
+      })
+  }
 
   list (): GitRepository[] {
     return [...this.repositories.values()].map(repo => ({ ...repo }))
@@ -130,6 +141,21 @@ export class RepositoryService {
     return await this.withRepository(id, async (repo, signal) => await this.statusFor(repo, signal))
   }
 
+  async workflowStatus (id: string): Promise<{ status: GitStatus, workflow: GitWorkflow }> {
+    return await this.withRepository(id, async (repo, signal) => {
+      const status = await this.statusFor(repo, signal)
+      return { status, workflow: await this.remoteWorkflow.state(repo, signal, status) }
+    })
+  }
+
+  async previewTransfer (request: GitTransferRequest): Promise<GitTransferPreview> {
+    return await this.withRepository(request.repositoryId, async (repo, signal) => await this.remoteWorkflow.preview(repo, request, signal))
+  }
+
+  async transfer (request: GitTransferRequest, guard: GitWorkingTreeGuard, hooks: GitTransferHooks): Promise<GitTransferResult> {
+    return await this.withRepository(request.repositoryId, async (repo, signal) => await this.remoteWorkflow.transfer(repo, request, guard, hooks, signal))
+  }
+
   async remotes (id: string): Promise<GitRemote[]> {
     return await this.withRepository(id, async (repo, signal) => await this.remotesFor(repo, signal))
   }
@@ -141,7 +167,9 @@ export class RepositoryService {
     for (const name of names.stdout.toString('utf8').split('\n').filter(Boolean)) {
       const urls = async (push: boolean, fallback: string[] = []): Promise<string[]> => {
         const result = await this.runner.run([ 'remote', 'get-url', '--all', ...(push ? ['--push'] : []), '--', name ], { cwd: repo.root, signal, allowedExitCodes: [ 0, 2 ] })
-        if (result.code === 0) {return result.stdout.toString('utf8').replace(/\r?\n$/, '').split('\n').map(redactGitOutput)}
+        if (result.code === 0) {
+          return result.stdout.toString('utf8').replace(/\r?\n$/, '').split('\n').map(redactGitOutput)
+        }
         // Some Git versions list global/included remotes but reject get-url for
         // them. Display their configured values safely; editing stays external.
         const raw = await this.runner.run([ 'config', '--includes', '-z', '--get-all', `remote.${name}.${push ? 'pushurl' : 'url'}` ], { cwd: repo.root, signal, allowedExitCodes: [ 0, 1 ] })
@@ -265,6 +293,7 @@ export class RepositoryService {
         throw new GitError('HEAD or staged changes changed. Refresh and review before switching branches.')
       }
       await this.assertNoOperation(repo)
+      await requireOrdinaryIndex(this.runner, repo, signal)
       if (status.files.length > 0) {
         throw new GitError('Commit or otherwise resolve all staged, unstaged and untracked changes before switching branches. Nothing was stashed or discarded.')
       }
@@ -356,13 +385,13 @@ export class RepositoryService {
       if (!status.files.some(file => file.index !== '.' && file.index !== '?')) {
         throw new GitError('There are no staged changes to commit.')
       }
-      for (const marker of [ 'MERGE_HEAD', 'rebase-merge', 'rebase-apply', 'CHERRY_PICK_HEAD', 'REVERT_HEAD' ]) {
+      for (const marker of [ 'MERGE_HEAD', 'rebase-merge', 'rebase-apply', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'sequencer', 'BISECT_LOG' ]) {
         try {
           await fs.access(path.join(repo.gitDir, marker))
         } catch {
           continue
         }
-        throw new GitError('Finish or abort the ongoing merge/rebase/cherry-pick in an external Git client before committing here.')
+        throw new GitError('Finish or abort the ongoing merge/rebase/cherry-pick/bisect in an external Git client before committing here.')
       }
       // No paths, -a, --amend, --no-verify, or signing override: commit precisely the index.
       await this.runner.run([ 'commit', '--file=-' ], { cwd: repo.root, signal, input: message, timeoutMs: 120000 })

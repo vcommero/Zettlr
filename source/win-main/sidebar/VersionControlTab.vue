@@ -50,6 +50,7 @@
         </p>
       </details>
       <RepositoryControls></RepositoryControls>
+      <RemoteControls></RemoteControls>
       <section v-for="group in groups" v-bind:key="group.name">
         <h2>{{ group.name }} · {{ group.files.length }}</h2>
         <ul class="git-files">
@@ -72,7 +73,7 @@
             rows="3"
           ></textarea>
         </label>
-        <button type="submit" v-bind:disabled="git.busy || message.trim() === '' || staged.length === 0 || conflicts.length > 0">
+        <button type="submit" v-bind:disabled="git.busy || git.snapshot.workflow.operation !== 'none' || message.trim() === '' || staged.length === 0 || conflicts.length > 0">
           {{ trans('Commit Staged Changes') }}
         </button>
       </form>
@@ -89,8 +90,9 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { trans } from '@common/i18n-renderer'
 import GitSetup from '@common/vue/git/GitSetup.vue'
 import RepositoryControls from '@common/vue/git/RepositoryControls.vue'
+import RemoteControls from '@common/vue/git/RemoteControls.vue'
 import { gitRequest, useGitStore } from 'source/pinia/git'
-import type { GitDiffTarget } from '@dts/common/git'
+import type { GitDiffTarget, GitProgress } from '@dts/common/git'
 
 const git = useGitStore()
 const message = computed({
@@ -140,15 +142,18 @@ async function commit (): Promise<void> {
   }
 }
 let stopListening: (() => void)|undefined
+let stopProgress: (() => void)|undefined
 onMounted(() => {
   void git.refresh()
   stopListening = window.ipc.on('git-provider-changed', () => {
     void git.refresh()
   })
+  stopProgress = window.ipc.on('git-provider-progress', (_event, value: GitProgress) => git.reportProgress(value))
   window.addEventListener('focus', git.refresh)
 })
 onBeforeUnmount(() => {
   stopListening?.()
+  stopProgress?.()
   window.removeEventListener('focus', git.refresh)
 })
 </script>
