@@ -104,11 +104,24 @@ export interface GitTransferPreview {
 export interface GitTransferResult { completed: GitTransferStep[] }
 export interface GitProgress { repositoryId: string, step: GitTransferStep }
 
+export interface GitDiagnostics {
+  nameConfigured: boolean
+  emailConfigured: boolean
+  credentialHelperConfigured: boolean
+  signingEnabled: boolean
+  signingKeyConfigured: boolean
+  signingFormat: 'openpgp'|'ssh'|'x509'|'other'
+  sshAgentEnvironment: boolean
+}
+
 export type GitDiffTarget = 'worktree'|'index'
 
 type Commands<C extends string, P = unknown> = { [K in C]: { command: K } & P }[C]
 
 export type GitRequest =
+  | { command: 'diagnostics', repositoryId: string }
+  | { command: 'test-connection', repositoryId: string, remote: string, token: string }
+  | { command: 'open-guide', guide: 'ssh'|'https'|'identity'|'signing' }
   | GitTransferRequest
   | { command: 'continue-operation'|'abort-operation', repositoryId: string, token: string }
   | Commands<'availability'|'list'|'attach'|'configure-executable'|'help'|'cancel-setup'>

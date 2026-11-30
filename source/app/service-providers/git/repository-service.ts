@@ -10,6 +10,7 @@ import { initializeRepository, cloneRepository } from './repository-setup'
 import { validateBranchName, validateBranchRef, validateOid, validateToken, validateRemoteName, validateRemoteUrl } from './input-validation'
 import { GitRemoteWorkflow, type GitTransferHooks } from './remote-workflow'
 import { requireOrdinaryIndex } from './working-tree-safety'
+import { gitDiagnostics, commitGuidance } from './diagnostics'
 
 /** Required for every working-tree mutation; supplied by the main-process document manager. */
 export type GitWorkingTreeGuard = (repo: GitRepository, operation: (signal: AbortSignal) => Promise<void>, signal: AbortSignal) => Promise<void>
@@ -146,6 +147,15 @@ export class RepositoryService {
       const status = await this.statusFor(repo, signal)
       return { status, workflow: await this.remoteWorkflow.state(repo, signal, status) }
     })
+  }
+
+  async diagnostics (id: string) {
+    return await this.withRepository(id, async (repo, signal) => await gitDiagnostics(this.runner, repo, signal))
+  }
+
+  async testConnection (id: string, remote: string, token: string): Promise<void> {
+    validateRemoteName(remote); validateToken(token)
+    await this.withRepository(id, async (repo, signal) => await this.remoteWorkflow.testConnection(repo, remote, token, signal))
   }
 
   async recover (id: string, action: 'continue'|'abort', token: string, guard: GitWorkingTreeGuard, confirmAbort: () => Promise<boolean>): Promise<void> {
@@ -399,7 +409,12 @@ export class RepositoryService {
         throw new GitError('Finish or abort the ongoing merge/rebase/cherry-pick/bisect in an external Git client before committing here.')
       }
       // No paths, -a, --amend, --no-verify, or signing override: commit precisely the index.
-      await this.runner.run([ 'commit', '--file=-' ], { cwd: repo.root, signal, input: message, timeoutMs: 120000 })
+      try {
+        await this.runner.run([ 'commit', '--file=-' ], { cwd: repo.root, signal, input: message, timeoutMs: 120000 })
+      } catch (err) {
+        if (err instanceof GitError) {throw new GitError(err.message + commitGuidance(err.message), err.code)}
+        throw err
+      }
     })
   }
 

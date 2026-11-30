@@ -238,6 +238,12 @@ export class GitRemoteWorkflow {
     }
   }
 
+  async testConnection (repo: GitRepository, remote: string, token: string, signal: AbortSignal): Promise<void> {
+    await this.preview(repo, { command: 'fetch', repositoryId: repo.id, remote, token }, signal)
+    // Listing HEAD also succeeds for an empty remote (exit 2), without fetching objects.
+    await this.runner.run([ ...protocols, 'ls-remote', '--exit-code', '--', remote, 'HEAD' ], { cwd: repo.root, signal, timeoutMs: 60000, maxBytes: 65536, allowedExitCodes: [ 0, 2 ] })
+  }
+
   async recover (repo: GitRepository, action: 'continue'|'abort', token: string, guard: GitWorkingTreeGuard, confirmAbort: () => Promise<boolean>, signal: AbortSignal): Promise<void> {
     await guard(repo, async signal => {
       await this.verifyIdentity(repo, signal)

@@ -82,6 +82,8 @@ class FakeService implements GitRepositoryService {
   async workflowStatus (): Promise<{ status: GitStatus, workflow: GitWorkflow }> {
     return { status: await this.status(), workflow: { token: 'e'.repeat(64), operation: 'none', upstream: null, pullPolicy: null, unsupportedPolicy: false } }
   }
+  async diagnostics () { return { nameConfigured: true, emailConfigured: true, signingEnabled: false, signingKeyConfigured: false, signingFormat: 'openpgp' as const, credentialHelperConfigured: false, sshAgentEnvironment: false } }
+  async testConnection (): Promise<void> {this.configChanges++}
   async recover (_id: string, action: 'continue'|'abort', _token: string, guard: GitWorkingTreeGuard, confirm: () => Promise<boolean>): Promise<void> {
     await guard(this.repository, async () => { if (action === 'abort') {await confirm()} }, new AbortController().signal)
   }
@@ -729,6 +731,19 @@ describe('Git provider platform boundary', function () {
     ok(await request({ command: 'abort-operation', repositoryId: repository.id, token: 'e'.repeat(64) }))
     assert.equal(barriers, 1)
     assert.equal(service().transfers.length, 0)
+  })
+
+  it('requires native approval for connection tests and restricts help URLs to official guides', async () => {
+    await start(); await attach()
+    confirm = 0
+    assert.equal(ok(await request({ command: 'test-connection', repositoryId: repository.id, remote: 'origin', token: 'e'.repeat(64) })), false)
+    assert.equal(service().configChanges, 0)
+    confirm = 1
+    ok(await request({ command: 'test-connection', repositoryId: repository.id, remote: 'origin', token: 'e'.repeat(64) }))
+    assert.equal(service().configChanges, 1)
+    ok(await request({ command: 'open-guide', guide: 'ssh' }))
+    assert.ok(externals[0].startsWith('https://docs.github.com/'))
+    rejected(await request({ command: 'open-guide', guide: 'https://evil.invalid' }), /Invalid/)
   })
 
 })

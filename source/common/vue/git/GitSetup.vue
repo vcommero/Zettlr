@@ -46,16 +46,12 @@
         {{ trans('Cancel setup') }}
       </button>
     </details>
-    <details>
-      <summary>{{ trans('GitHub and authentication') }}</summary>
-      <p>{{ trans('Use Git with an existing SSH key and SSH agent, or HTTPS with a Git credential manager. Configure these tools outside Zettlr. Supported HTTPS credential managers can sign in through your browser. Zettlr does not store tokens or private keys.') }}</p>
-      <p>{{ trans('Register your public SSH key with GitHub and verify the host key normally. Do not disable host-key verification. For HTTPS, install a credential manager supported by your operating system and configure it for Git.') }}</p>
-      <p>{{ trans('Commit name/email, signing, authentication, and permission to push are separate settings. No connection test or network access runs automatically.') }}</p>
-    </details>
+    <GitAuthentication></GitAuthentication>
   </section>
 </template>
 
 <script setup lang="ts">
+import GitAuthentication from './GitAuthentication.vue'
 import { trans } from '@common/i18n-renderer'
 import { ref } from 'vue'
 import { useGitStore } from 'source/pinia/git'

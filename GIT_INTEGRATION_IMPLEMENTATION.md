@@ -27,8 +27,8 @@ Branch: `overhauled-git-integration`, created from freshly fetched
 init/clone, branch/remote editing and document/autosave coordination. Inspection
 and Local authoring still have the UX/validation work listed below. Remote transport
 (fetch/pull/push/sync, publishing and pull-policy handling) is implemented; the
-Remote workflows milestone remains partial until complete authentication guidance
-is implemented. Merge/rebase Continue and Abort are now available with safety guards.
+Remote workflows are implemented, including guarded conflict recovery and guided
+SSH/HTTPS setup. Inspection and release validation still have work below.
 Hardening is in progress. A committed checkpoint is not necessarily a completed milestone.
 Checked subitems mean implemented/tested as described, not platform release approval.
 
@@ -49,7 +49,7 @@ Checked subitems mean implemented/tested as described, not platform release appr
   - [x] Exact-index commits, stale-index/HEAD checks and commit-message drafts.
   - [x] Saved-file/unsaved-buffer distinction; Git failures displayed without
     bypassing hooks or signing.
-  - [ ] Guided/actionable identity and signing diagnostics beyond Git's error text.
+  - [x] Actionable identity/signing errors, offline configuration diagnostics and official setup guides.
   - [ ] Real multi-window/editor validation of the local-authoring workflow.
 - [x] Repository operations: init/clone, remote configuration, branch operations,
   cross-window document/autosave barrier.
@@ -59,13 +59,13 @@ Checked subitems mean implemented/tested as described, not platform release appr
   - [x] Remote fetch/push URL editing, local/remote branch lists, guarded branch
     creation/switching and upstream configuration. Advanced inherited/multi-URL
     remote editing remains external; real GUI/platform approval is under Hardening.
-- [ ] Remote workflows: fetch/pull/push/sync, upstream selection, configured pull
+- [x] Remote workflows: fetch/pull/push/sync, upstream selection, configured pull
   policy, conflict lifecycle and guided authentication.
   - [x] Introductory SSH/HTTPS authentication help (not the complete guided setup).
   - [x] Fetch/pull/push/sync, publish/upstream prompts and pull-policy handling.
   - [x] Conflict/unfinished-operation detection and stopping Sync before publication.
   - [x] Conflict continue/abort through the document barrier, with destructive abort confirmation.
-  - [ ] Complete authentication guidance/diagnostics beyond introductory help and transfer errors.
+  - [x] Guided SSH/HTTPS setup, offline configuration diagnostics and confirmed read-access tests.
 - [ ] Hardening: accessibility, translations, performance, tests and packaging.
   - [x] Automated runner/service/store/provider tests and main/renderer build smoke checks.
   - [x] Document-safety tests, including a real disposable Git checkout and two simulated windows.
@@ -85,7 +85,7 @@ Checked subitems mean implemented/tested as described, not platform release appr
 | `9c3cc56df` | Setup, remotes, branches and upstreams | Repository operations |
 | `54765f138` | Guarded fetch/pull/push/sync and publishing | Partial Remote workflows; Hardening support |
 
-Latest recorded full-suite result: **591 passed** (plus the focused document-recovery tests below). This does not replace the
+Latest recorded full-suite result: **596 passed**, plus **3 passed** focused commit-diagnostic tests. This does not replace the
 outstanding real GUI/platform validation. See checkpoint sections below for the
 commands and validation performed at each stage.
 
@@ -205,8 +205,9 @@ milestone should have its own commit so it can be reverted independently.
    **Current commits deliberately reject ongoing merges/rebases/cherry-picks.**
    Conflict files can be inspected/staged and completed through the explicit recovery
    controls. Normal Commit must not bypass that lifecycle.
-6. Complete guided credential-manager/SSH setup, actionable identity/signing and
-   authentication diagnostics, explicit connection tests (never store credentials).
+6. Guided credential-manager/SSH setup, identity/signing and authentication
+   diagnostics and explicit connection tests are implemented (checkpoint below).
+   Real credential-manager/SSH/signing validation on each supported OS remains.
 7. Finish inspection UX: side-by-side and word-level diffs, arbitrary commit-pair
    comparisons, current-file context action, file history following renames, optional
    decorations/gutters, and scalable/virtualized lists. History pagination now
@@ -451,3 +452,26 @@ and remove them afterward. No user repositories/remotes are used as test fixture
   **591 passed**; focused document-manager suite including both new tests: **18 passed**.
 - The earlier interrupted main build was not replayed. Final current-source build
   validation remains pending approval; real GUI/platform/package checks remain open.
+
+
+## Authentication and authoring-diagnostics checkpoint (2026-11-30)
+
+- Previous checkpoint: `688f8080f`. Completes the implemented Remote workflows
+  scope with guided HTTPS/SSH steps, official allowlisted help links, local
+  configuration diagnostics and a native-confirmed remote read-access test.
+- Diagnostics return configuration booleans only, never helper commands, tokens,
+  keys, credential contents or identity strings. No credential-fill, SSH or signing
+  subprocess runs during offline checks. Read-access tests list remote HEAD only;
+  they do not fetch/update refs and do not imply push permission or even login for
+  public repositories. Stale configuration approvals are rejected.
+- Added actionable commit identity/signing/hook errors without disabling security
+  settings. Guidance includes credential-manager logout/refresh, SSH agents,
+  host-key verification, SSO and separate commit identity/signing requirements.
+  Added `GIT_INTEGRATION_GUIDE.md` for user setup, safety semantics and limits.
+- Added six tests: offline diagnostic privacy, read-only connection behavior,
+  provider approval/help allowlist and three commit diagnostic cases. Full suite
+  before the last three pure cases: **596 passed**; those three also passed in a
+  focused run. Focused Git source/UI lint and type checking passed. No real GitHub
+  requests, credentials, signing keys or external user repositories were used.
+- Real OS credential-manager/browser/SSH and native-dialog acceptance remains in
+  Hardening, not claimed complete by these headless tests.

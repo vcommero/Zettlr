@@ -358,4 +358,25 @@ describe('Git remote workflows (isolated local bare remotes)', function () {
     await assert.rejects(service.recover(repo.id, 'continue', token, guard, async () => false), /todo commands/)
   })
 
+  it('inspects configuration without invoking helpers or exposing their contents', async () => {
+    await git(root, 'config', 'credential.helper', '!echo ghp_privatecredential')
+    await git(root, 'config', 'commit.gpgsign', 'true')
+    const result = await service.diagnostics(repo.id)
+    assert.equal(result.nameConfigured, true)
+    assert.equal(result.emailConfigured, true)
+    assert.equal(result.signingEnabled, true)
+    assert.equal(result.credentialHelperConfigured, true)
+    assert.ok(!JSON.stringify(result).includes('privatecredential'))
+  })
+
+  it('explicit connection tests do not fetch objects or update refs/files', async () => {
+    await incoming()
+    const before = await git(root, 'for-each-ref', '--format=%(refname) %(objectname)')
+    const status = await service.workflowStatus(repo.id)
+    await service.testConnection(repo.id, 'origin', status.workflow.token)
+    assert.equal(await git(root, 'for-each-ref', '--format=%(refname) %(objectname)'), before)
+    await git(root, 'config', 'remote.origin.url', 'https://user:secret@example.invalid/test.git')
+    await assert.rejects(service.testConnection(repo.id, 'origin', status.workflow.token), /changed/)
+  })
+
 })

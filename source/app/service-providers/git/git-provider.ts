@@ -246,6 +246,15 @@ export default class GitProvider extends ProviderContract {
     if (request.command === 'cancel-setup') {
       this.setups.get(event.sender.id)?.abort(); return
     }
+    if (request.command === 'open-guide') {
+      const links = {
+        ssh: 'https://docs.github.com/en/authentication/connecting-to-github-with-ssh',
+        https: 'https://docs.github.com/en/get-started/git-basics/caching-your-github-credentials-in-git',
+        identity: 'https://git-scm.com/book/en/v2/Getting-Started-First-Time-Git-Setup',
+        signing: 'https://docs.github.com/en/authentication/managing-commit-signature-verification'
+      }
+      await this.runtime.openExternal(links[request.guide]); return
+    }
     if (request.command === 'help') {
       await this.runtime.openExternal('https://git-scm.com/downloads')
       return
@@ -385,6 +394,19 @@ export default class GitProvider extends ProviderContract {
         const branches = await service.branches(repo.id)
         const open = await this.container.documents.getOpenFilesForWorkspace(repo.root)
         return { repository: repo, status, workflow, remotes, branches, unsavedFiles: [...new Set(open.filter(file => isInsideRepository(repo.root, file) && this.container.documents.isModified(file)))] } satisfies GitSnapshot
+      }
+      case 'diagnostics': return await service.diagnostics(repo.id)
+      case 'test-connection': {
+        const preview = await service.previewTransfer({ command: 'fetch', repositoryId: repo.id, remote: request.remote, token: request.token })
+        this.authorizeGeneration(event, generation)
+        const choice = await this.runtime.dialog.showMessageBox(win, {
+          type: 'question', title: this.runtime.trans('Test remote read access?'), message: repo.root,
+          detail: `${preview.fetchUrl}\n${this.runtime.trans('This explicitly contacts the remote and may open your credential manager or SSH authentication prompt. No refs, files or remote contents are changed. Read access does not prove push permission.')}`,
+          buttons: [ this.runtime.trans('Cancel'), this.runtime.trans('Test Connection') ], defaultId: 0, cancelId: 0, noLink: true
+        })
+        this.authorizeGeneration(event, generation)
+        if (choice.response !== 1) {return false}
+        await service.testConnection(repo.id, request.remote, request.token); return
       }
       case 'continue-operation': case 'abort-operation': {
         const abort = request.command === 'abort-operation'

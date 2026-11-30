@@ -14,6 +14,10 @@ export function validateGitRequest (value: unknown): asserts value is GitRequest
   if ([ 'availability', 'list', 'attach', 'configure-executable', 'help', 'cancel-setup' ].includes(req.command)) {
     return
   }
+  if (req.command === 'open-guide') {
+    if (typeof req.guide !== 'string' || ![ 'ssh', 'https', 'identity', 'signing' ].includes(req.guide)) {throw new GitError('Invalid setup guide.')}
+    return
+  }
   if (req.command === 'initialize') {
     validateBranchName(req.initialBranch); return
   }
@@ -28,6 +32,8 @@ export function validateGitRequest (value: unknown): asserts value is GitRequest
     throw new GitError('Invalid repository ID.')
   }
   switch (req.command) {
+    case 'diagnostics': return
+    case 'test-connection': validateRemoteName(req.remote); validateToken(req.token); return
     case 'continue-operation': case 'abort-operation': validateToken(req.token); return
     case 'fetch': case 'pull': case 'push': case 'sync':
       validateRemoteName(req.remote); validateToken(req.token)
